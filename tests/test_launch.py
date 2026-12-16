@@ -17,6 +17,7 @@ ROMS = "/storage/1234-ABCD/Roms"
 RA = "com.retroarch.aarch64"
 DISPLAYS = (support.FIXTURES / "displays.txt").read_text(encoding="utf-8")
 FRONT = "  topResumedActivity=ActivityRecord{1a2b u0 %s/.Main} t9}\n"
+HISTORY = "      * Hist  #0: ActivityRecord{3c4d u0 %s/.Game} t8}\n"
 
 NATIVE = """--------- beginning of crash
 12-16 10:00:03.000  900  950 F libc    : Fatal signal 11 (SIGSEGV), code 1 in tid 950 (RenderThread), pid 900 (m.retroarch)
@@ -218,10 +219,17 @@ class Launch(unittest.TestCase):
                 self.assertTrue(self.launch(console(**{"dumpsys activity activities": ["", old]})).in_front)
 
     def test_suspended_game_is_not_lost(self):
-        adb = console(**{f"pidof {RA}": "4242\n"})
+        suspended = FRONT % "org.es_de.frontend" + HISTORY % RA
+        adb = console(**{f"pidof {RA}": "4242\n", "dumpsys activity activities": suspended})
         with self.assertRaisesRegex(HandheldError, "(?s)RetroArch.*--replace"):
             self.launch(adb)
         self.assertFalse([c for c in adb.calls if c.startswith(("am", "input"))])
+
+    def test_process_without_a_screen_is_not_a_game(self):
+        # Android's Files app starts every emulator that shares its folders, without opening it.
+        adb = console(**{f"pidof {RA}": "4242\n"})
+        self.launch(adb)
+        self.assertEqual(len(self.started(adb)), 1)
 
     def test_lost_cable_is_not_a_closed_app(self):
         with self.assertRaisesRegex(HandheldError, "(?i)cable"):
@@ -315,10 +323,19 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"{ROMS}/snes", out)
 
-    def test_stop(self):
+    def test_stop_takes_the_package_or_the_emulator_name(self):
+        for app in (RA, "retroarch", "RetroArch"):
+            with self.subTest(app=app):
+                adb = FakeAdb({f"pm path {RA}": "package:/x.apk\n"})
+                self.assertIn(f"Closed {RA}", self.run_cli(adb, "do", "stop", app)[1])
+                self.assertIn(f"am force-stop {RA}", adb.calls)
+
+    def test_stop_says_when_the_app_does_not_exist(self):
         adb = FakeAdb()
-        self.run_cli(adb, "do", "stop", RA)
-        self.assertEqual(adb.calls, [f"am force-stop {RA}"])
+        code, err = self.run_cli(adb, "do", "stop", "com.example.nothing")
+        self.assertEqual(code, 1)
+        self.assertIn("com.example.nothing", err)
+        self.assertFalse([c for c in adb.calls if c.startswith("am")])
 
 
 if __name__ == "__main__":

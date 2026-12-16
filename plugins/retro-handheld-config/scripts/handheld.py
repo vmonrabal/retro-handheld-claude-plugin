@@ -139,7 +139,7 @@ def do_launch(args):
 
 
 def do_stop(args):
-    connect(args).shell("am", "force-stop", args.package)
+    print(f"Closed {launch.stop(connect(args), args.app)}.")
 
 
 def look_progress(args):
@@ -200,7 +200,7 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--replace", action="store_true", help="close an emulator that is already open")
     start.add_argument("--out", help="folder for the captures")
     stop = command(do, "stop", do_stop, "close an app")
-    stop.add_argument("package")
+    stop.add_argument("app", help="its package, or the name of an emulator")
     return parser
 
 

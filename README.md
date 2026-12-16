@@ -48,15 +48,15 @@ Inside Claude Code:
 
 | Console | Status |
 |---|---|
-| AYN Thor Base | The facts come from a real unit. The plugin itself has not been run on it yet |
+| AYN Thor Base | Tested on a real unit with Android 13: connection, both screens, and one game each for SNES, PS2, Dreamcast and DS |
 | Other Android handhelds | Not tested. The plugin says so and uses generic Android steps |
 | Linux handhelds | Not supported yet |
 
 The Thor was already set up when the plugin was written, so the first run of each emulator
 has not been replayed with it.
 
-The tool is written to run on Windows, macOS and Linux. So far it has only been tried on Linux
-(WSL), with a simulated console.
+The tool is written to run on Windows, macOS and Linux. So far it has only driven a real console
+from Linux (WSL).
 
 ## Privacy
 

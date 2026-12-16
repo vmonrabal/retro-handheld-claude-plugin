@@ -1,7 +1,7 @@
 {
   "id": "ayn-thor",
   "name": "AYN Thor",
-  "status": "experimental",
+  "status": "tested",
   "match": { "manufacturer": "AYN", "model": "Thor" },
   "displays": [
     { "role": "main", "logical": 0 },

@@ -73,12 +73,20 @@ def build_command(emulator, path, roms, system, core, package, inject="") -> lis
     return ["am", "start", "-n", component] + [pattern.sub(lambda m: values[m[0]], a) for a in launcher["args"]]
 
 
-def _in_front(adb) -> list[str]:
+def _activities(adb) -> str:
+    return adb.shell("dumpsys", "activity", "activities")
+
+
+def _in_front(activities: str) -> list[str]:
     """Package in front on each screen."""
-    text = adb.shell("dumpsys", "activity", "activities")
     # Android 12L and later say topResumedActivity; earlier ones use the other two.
-    found = re.findall(r"(?:topResumedActivity=|\bm?ResumedActivity: )ActivityRecord\{\S+ \S+ ([\w.]+)/", text)
+    found = re.findall(r"(?:topResumedActivity=|\bm?ResumedActivity: )ActivityRecord\{\S+ \S+ ([\w.]+)/", activities)
     return list(dict.fromkeys(found))
+
+
+def _has_screen(activities: str, package: str) -> bool:
+    """A running app may have none: Android's Files app starts emulators only to list their folders."""
+    return bool(re.search(rf"ActivityRecord\{{\S+ \S+ {re.escape(package)}/", activities))
 
 
 def _crashes(log: str, package: str) -> list[str]:
@@ -142,8 +150,9 @@ def launch(adb, system, path, roms, emulator=None, core=None, wait=None, out=Pat
     command = build_command(emulator, path, roms, system, core, package, inject)
 
     names = {c.split("/")[0]: item["name"] for item in LAUNCHERS.values() for c in item["components"]}
-    busy = [names[p] for p in _in_front(adb) if p in names]
-    if not busy and adb.shell("pidof", package).strip():
+    activities = _activities(adb)
+    busy = [names[p] for p in _in_front(activities) if p in names]
+    if not busy and adb.shell("pidof", package).strip() and _has_screen(activities, package):
         busy = [LAUNCHERS[emulator]["name"]]  # in the background, perhaps with a suspended game
     if busy and not replace:
         raise HandheldError(
@@ -157,7 +166,7 @@ def launch(adb, system, path, roms, emulator=None, core=None, wait=None, out=Pat
     time.sleep(wait)
 
     running = bool(adb.shell("pidof", package).strip())
-    front = _in_front(adb)
+    front = _in_front(_activities(adb))
     crashes = _crashes(adb.shell("logcat", "-b", "crash", "-d", "-T", clock), package)
     captures, problems = screen.capture_all(adb, out, system)
     return Evidence(
@@ -169,6 +178,16 @@ def launch(adb, system, path, roms, emulator=None, core=None, wait=None, out=Pat
         captures=captures,
         problems=problems,
     )
+
+
+def stop(adb, app: str) -> str:
+    """Close an app, given its package or the name of an emulator."""
+    known = LAUNCHERS.get(app.lower())
+    package = _installed(adb, known) if known else app
+    if not adb.shell("pm", "path", package).strip():
+        raise HandheldError(f"There is no app called {app} on the console. Nothing was closed.")
+    adb.shell("am", "force-stop", package, check=True)
+    return package
 
 
 def list_games(adb, system, roms, match="") -> list[str]:

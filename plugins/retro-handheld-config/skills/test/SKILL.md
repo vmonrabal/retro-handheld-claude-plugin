@@ -39,10 +39,11 @@ console, and each one needs the owner's permission.
    check both.
 4. If it is still loading, wait and run `look screen`. Some systems take a minute.
 5. Press a button, such as `do key start`, and capture again to see whether the
-   game answers.
+   game answers. Stop at menus with saved games: one more press could load, replace or
+   erase one.
 6. Write down the level it reached, using
    [the evidence levels](${CLAUDE_PLUGIN_ROOT}/reference/evidence.md).
-7. Close it with `do stop PACKAGE`, using the package that the launch printed.
+7. Close it with `do stop APP`, using the package that the launch printed.
 
 ## When it fails
 

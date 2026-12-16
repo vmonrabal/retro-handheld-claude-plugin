@@ -106,6 +106,8 @@ def read_controls(adb) -> list[Control]:
                 return _controls_from(xml)
             except ET.ParseError:
                 continue
+        if re.search(r"mWakefulness=(?!Awake)\w", adb.shell("dumpsys", "power")):
+            raise HandheldError("The console is asleep, so its captures are black. Wake it with 'do wake' and look again.")
     raise HandheldError(
         "This screen does not describe its controls. Games and some emulator menus draw their own. "
         "Look at the capture instead, and use 'do key' or ask the owner to tap."

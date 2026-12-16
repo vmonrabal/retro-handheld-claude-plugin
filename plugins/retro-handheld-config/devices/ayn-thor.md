@@ -17,6 +17,8 @@ from short tests, so treat them as hints and not as verdicts.
   - Cemu: set Controller 1 to Wii U GamePad, then use Setup all inputs.
   - Dolphin: choose the built-in controller and map it for each console. GameCube
     and Wii are separate.
+- Android Settings ignored `do key back`, while other apps obeyed it. Press the arrow at
+  the top of the page, or use `do key home`.
 - In Cemu, the GamePad view goes to the bottom screen from the in-game menu (Back):
   Show PAD, then External PAD screen. It remembers the choice.
 

@@ -74,6 +74,12 @@ class Controls(Base):
             screen.read_controls(adb)
         self.assertEqual(len([c for c in adb.calls if c.startswith("uiautomator")]), 4)
 
+    def test_sleeping_console_says_so_without_retrying(self):
+        adb = console(**{DUMP: "", "dumpsys power": "  mWakefulness=Asleep\n"})
+        with self.assertRaisesRegex(HandheldError, "(?i)asleep.*do wake"):
+            screen.read_controls(adb)
+        self.assertEqual(len([c for c in adb.calls if c.startswith("uiautomator")]), 1)
+
     def test_stale_dump_is_removed_first(self):
         screen.read_controls(self.adb)
         self.assertEqual(self.adb.calls[0], "rm -f /data/local/tmp/handheld-ui.xml")
