@@ -91,7 +91,7 @@ class LookInfo(unittest.TestCase):
 
     def test_info_names_the_profile_and_its_notes(self):
         _, out = self.run_cli(THOR)
-        self.assertIn("AYN Thor (tested)", out)
+        self.assertIn("AYN Thor (experimental)", out)
         self.assertIn("ayn-thor.md", out)
 
     def test_info_says_unknown_console_is_untested(self):
