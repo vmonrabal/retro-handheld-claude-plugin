@@ -1,6 +1,6 @@
 # retro-handheld-config: design
 
-Status: draft, awaiting approval. Nothing below is built yet.
+Status: approved by the owner on 2026-12-16. Nothing below is built yet.
 
 ## Intent
 
@@ -62,6 +62,12 @@ install Claude Code and plug in a USB cable.
 | `config-frontend` | Sets up ES-DE, ES-DE Companion or Cocoon, and the emulator for each system | Yes, with backups |
 | `scrape` | Fills in missing artwork from Libretro, or guides the owner through ScreenScraper | Adds files only |
 | `test` | Launches one game per system, looks at the screen, explains failures | Opens and closes apps |
+
+This is the starting set, not a limit. The owner wants fine-grained skills, so
+more will come. Split a skill when one part of it is useful alone or when its
+instructions stop being short: `config-emulators` may become `config-controllers`,
+`config-dual-screen` or one skill per emulator. Shared knowledge lives in
+`data/`, `devices/` and `reference/`, so splitting a skill moves no facts.
 
 Descriptions state when to use each skill, so "my PS2 games show a black screen"
 reaches `test` without the person knowing its name.
@@ -173,9 +179,14 @@ of the shared data; a script in the website repository reports differences.
 - On the AYN Thor: every read-only command, then one real round of `test`,
   `scrape` and `config-emulators` with the owner present.
 
-Known gap: the Thor is already set up, and it will not be reset for this. The
-first-run wizards are therefore written from the recorded session and cannot be
-replayed. The README will say so until someone uses the plugin on a new console.
+The Thor is already set up and must not be reset. Version 1 is built from what was
+learned and recorded while setting it up, so its first-run wizards cannot be
+replayed there. The README will say so.
+
+The second test is the owner's AYANEO (a Pocket Air Mini, model to be confirmed
+from the device), which is still unconfigured and cannot be connected yet. It
+will be the first full run from zero, and the first check that nothing specific
+to the Thor has leaked into the skills.
 
 ## Approaches considered
 
@@ -211,3 +222,5 @@ and references, within the rules above.
 2. `check-roms`, `check-bios` and `scrape`.
 3. `install-apps`, `config-emulators` and `config-frontend`.
 4. Website section, then publication, each with the owner's approval.
+5. Full run on the AYANEO when it can be connected; fix what it reveals and add
+   its profile.
