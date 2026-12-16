@@ -7,7 +7,7 @@ from unittest import mock
 
 import support
 import handheld
-from fake_adb import PNG, FakeAdb
+from fake_adb import PNG, FakeAdb, failure
 from handheld_lib import screen
 from handheld_lib.adb import HandheldError
 
@@ -115,6 +115,27 @@ class Press(Base):
         with self.assertRaisesRegex(HandheldError, "(?s)Nope.*Save state"):
             screen.press(self.adb, "Nope")
 
+    def test_partial_match_is_never_pressed_alone(self):
+        for query in ("Dungeons", "state", "menu"):
+            with self.subTest(query=query), self.assertRaisesRegex(HandheldError, "(?s)exact.*--index 1"):
+                screen.press(self.adb, query)
+        self.assertEqual(self.inputs(), [])
+
+    def test_partial_match_with_index(self):
+        screen.press(self.adb, "Dungeons", index=1)
+        self.assertEqual(self.inputs(), ["input -d 0 tap 600 150"])
+
+    def test_failed_press_is_an_error(self):
+        adb = console(input=failure("java.lang.SecurityException: Injecting input events requires permission", 255))
+        with self.assertRaisesRegex(HandheldError, "SecurityException"):
+            screen.press(adb, "Save")
+
+    def test_overlapping_controls_that_are_not_nested_are_both_listed(self):
+        node = '<node text="Delete" resource-id="" package="demo" content-desc="" checked="false" bounds="%s" />'
+        xml = f'<hierarchy>{node % "[0,0][500,500]"}{node % "[100,100][200,200]"}</hierarchy>'
+        with self.assertRaisesRegex(HandheldError, "2 matches"):
+            screen.press(console(**{DUMP: xml}), "Delete")
+
     def test_empty_text_is_refused(self):
         with self.assertRaises(HandheldError):
             screen.press(self.adb, " ")
@@ -193,6 +214,15 @@ class CommandLine(Base):
             code, out = self.run_cli("look", "screen", "--out", d)
             self.assertEqual(len(list(Path(d).glob("*.png"))), 2)
         self.assertEqual(code, 0)
+
+    def test_one_failed_capture_keeps_the_other(self):
+        self.adb = console(**{"screencap -d 2002": b""})
+        with tempfile.TemporaryDirectory() as d:
+            code, out = self.run_cli("look", "screen", "--out", d)
+            self.assertEqual(len(list(Path(d).glob("*.png"))), 1)
+        self.assertEqual(code, 0)
+        self.assertIn("display 4", out)
+        self.assertIn("Save state", out)
 
     def test_do_press(self):
         code, _ = self.run_cli("do", "press", "Save")

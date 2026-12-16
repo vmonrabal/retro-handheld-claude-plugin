@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from handheld_lib import launch, progress, screen
@@ -68,15 +68,25 @@ def captures_folder(args) -> Path:
     return project / "captures" if project.is_dir() else Path(tempfile.gettempdir()) / "retro-handheld"
 
 
-def capture_all(adb, folder: Path, name: str) -> list[Path]:
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    return [screen.capture(adb, d, folder / f"{stamp}-{name}-{d.role}{d.logical}.png") for d in screen.list_displays(adb)]
+def console_path(value: str) -> str:
+    """A path on the console. Undoes what Git Bash on Windows does to it.
+
+    Git Bash turns /storage/x into C:/Program Files/Git/storage/x before Python sees it.
+    """
+    changed = re.match(r"[A-Za-z]:[/\\].*?[/\\]((?:storage|sdcard)(?:/.*)?)$", value)
+    return f"/{changed[1]}" if changed else value
+
+
+def print_captures(files, problems):
+    for file in files:
+        print(f"Capture:  {file}")
+    for problem in problems:
+        print(f"No capture of {problem}")
 
 
 def look_screen(args):
     adb = connect(args)
-    for file in capture_all(adb, captures_folder(args), "screen"):
-        print(f"Capture: {file}")
+    print_captures(*screen.capture_all(adb, captures_folder(args), "screen"))
     try:
         controls = screen.read_controls(adb)
     except HandheldError as error:
@@ -115,12 +125,16 @@ def do_launch(args):
         connect(args), args.system, args.path, args.roms, emulator=args.emulator, core=args.core,
         wait=args.wait, out=captures_folder(args), replace=args.replace,
     )
-    print(f"App:      {evidence.package} is {'running' if evidence.running else 'NOT running: it closed'}")
-    print(f"In front: {evidence.foreground or 'unknown'}{'' if evidence.in_front else ' (the emulator is NOT in front)'}")
+    if not evidence.running:
+        state = "is NOT running: it closed"
+    elif evidence.in_front:
+        state = "is running and in front"
+    else:
+        state = f"is running but NOT in front. In front: {evidence.foreground or 'unknown'}"
+    print(f"App:      {evidence.package} {state}")
     for line in evidence.crashes:
         print(f"Crash:    {line}")
-    for file in evidence.captures:
-        print(f"Capture:  {file}")
+    print_captures(evidence.captures, evidence.problems)
     print("This does not prove that the game runs. Look at the captures to see what is on screen.")
 
 
@@ -159,7 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     command(look, "progress", look_progress, "show the setup in progress in this folder")
     games = command(look, "games", look_games, "list the games of one system")
     games.add_argument("system", help="folder name, such as snes")
-    games.add_argument("--roms", required=True, help="folder that contains the system folders")
+    games.add_argument("--roms", required=True, type=console_path, help="folder that contains the system folders")
     games.add_argument("--match", default="", help="only names that contain this text")
     games.add_argument("--limit", type=int, default=50)
 
@@ -178,8 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
     command(do, "progress-init", do_progress_init, "create the progress file in this folder")
     start = command(do, "launch", do_launch, "open a game and gather evidence")
     start.add_argument("system", help="folder name, such as snes")
-    start.add_argument("path", help="full path of the game on the console")
-    start.add_argument("--roms", required=True, help="folder that contains the system folders")
+    start.add_argument("path", type=console_path, help="full path of the game on the console")
+    start.add_argument("--roms", required=True, type=console_path, help="folder that contains the system folders")
     start.add_argument("--emulator", choices=sorted(launch.LAUNCHERS))
     start.add_argument("--core", help="RetroArch core, such as snes9x")
     start.add_argument("--wait", type=int, help="seconds before looking")

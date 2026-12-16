@@ -9,7 +9,7 @@ from unittest import mock
 
 import support
 import handheld
-from fake_adb import PNG, FakeAdb
+from fake_adb import PNG, FakeAdb, failure
 from handheld_lib import launch as L
 from handheld_lib.adb import HandheldError
 
@@ -18,6 +18,17 @@ RA = "com.retroarch.aarch64"
 DISPLAYS = (support.FIXTURES / "displays.txt").read_text(encoding="utf-8")
 FRONT = "  topResumedActivity=ActivityRecord{1a2b u0 %s/.Main} t9}\n"
 
+NATIVE = """--------- beginning of crash
+12-16 10:00:03.000  900  950 F libc    : Fatal signal 11 (SIGSEGV), code 1 in tid 950 (RenderThread), pid 900 (m.retroarch)
+12-16 10:00:03.100  990  990 F DEBUG   : *** *** *** *** *** ***
+12-16 10:00:03.100  990  990 F DEBUG   : Build fingerprint: 'x'
+12-16 10:00:03.100  990  990 F DEBUG   : pid: 900, tid: 950, name: RenderThread  >>> %s <<<
+12-16 10:00:03.100  990  990 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0
+""" + "".join(f"12-16 10:00:03.100  990  990 F DEBUG   :     x{n}  0000 x{n+1} 0000\n" for n in range(40)) + """12-16 10:00:03.100  990  990 F DEBUG   : backtrace:
+12-16 10:00:03.100  990  990 F DEBUG   :       #00 pc 0001  /vendor/lib64/egl/libGLESv2_adreno.so (glDraw+1)
+12-16 10:00:03.100  990  990 F DEBUG   :       #01 pc 0002  /data/app/libmain.so
+"""
+
 
 def console(package=RA, running="4242\n", front=None, before=None, **extra):
     front = front or package
@@ -25,7 +36,7 @@ def console(package=RA, running="4242\n", front=None, before=None, **extra):
         f"pm path {package}": f"package:/data/app/{package}/base.apk\n",
         "ls -d": "found\n",
         "date": "12-16 10:00:00.000\n",
-        f"pidof {package}": running,
+        f"pidof {package}": ["", running],  # closed before the launch
         "dumpsys activity activities": [FRONT % (before or "org.es_de.frontend"), FRONT % front],
         "dumpsys display": DISPLAYS,
         "screencap": PNG,
@@ -167,7 +178,7 @@ class Launch(unittest.TestCase):
             self.launch(console(), system="psx", emulator="retroarch")
 
     def test_start_error_is_reported(self):
-        adb = console(**{"am start": "Starting: Intent\nError: Activity class does not exist.\n"})
+        adb = console(**{"am start": failure("Error: Activity class does not exist.", 0, "Starting: Intent")})
         with self.assertRaisesRegex(HandheldError, "does not exist"):
             self.launch(adb)
 
@@ -176,6 +187,45 @@ class Launch(unittest.TestCase):
         evidence = self.launch(console(running="", front="org.es_de.frontend", **{"logcat": crash}))
         self.assertFalse(evidence.running)
         self.assertIn("Fatal signal 11", evidence.crashes[0])
+        self.assertIn("not identified", evidence.crashes[0])
+
+    def test_crash_names_the_library(self):
+        crashes = "\n".join(self.launch(console(logcat=NATIVE % RA)).crashes)
+        self.assertIn("libGLESv2_adreno.so", crashes)
+        self.assertIn("Fatal signal 11", crashes)
+        self.assertNotIn("x12 ", crashes)
+
+    def test_crash_of_another_app_is_ignored(self):
+        for other in ("com.other.app", RA + ".extra"):
+            with self.subTest(other=other):
+                self.assertEqual(self.launch(console(logcat=NATIVE % other)).crashes, [])
+
+    def test_java_crash(self):
+        log = "".join(f"12-16 10:00:03.000 1 1 E AndroidRuntime: {x}\n" for x in (
+            "FATAL EXCEPTION: main", f"Process: {RA}, PID: 900", "java.lang.OutOfMemoryError: no memory", "\tat a.b.c(X.java:1)"))
+        self.assertIn("OutOfMemoryError", "\n".join(self.launch(console(logcat=log)).crashes))
+
+    def test_failed_capture_keeps_the_evidence(self):
+        evidence = self.launch(console(**{"screencap -d 2002": b"", "logcat": NATIVE % RA}))
+        self.assertEqual(len(evidence.captures), 1)
+        self.assertTrue(evidence.running and evidence.crashes)
+        self.assertIn("display 4", evidence.problems[0])
+
+    def test_older_android_names_the_front_app_differently(self):
+        for label in ("mResumedActivity: ", "  ResumedActivity: "):
+            old = f"    {label}ActivityRecord{{1a2b u0 {RA}/.Main t9}}\n"
+            with self.subTest(label=label):
+                self.assertTrue(self.launch(console(**{"dumpsys activity activities": ["", old]})).in_front)
+
+    def test_suspended_game_is_not_lost(self):
+        adb = console(**{f"pidof {RA}": "4242\n"})
+        with self.assertRaisesRegex(HandheldError, "(?s)RetroArch.*--replace"):
+            self.launch(adb)
+        self.assertFalse([c for c in adb.calls if c.startswith(("am", "input"))])
+
+    def test_lost_cable_is_not_a_closed_app(self):
+        with self.assertRaisesRegex(HandheldError, "(?i)cable"):
+            self.launch(console(running=failure("", 255)))
 
     def test_other_app_in_front_is_reported(self):
         evidence = self.launch(console(front="com.android.documentsui"))
@@ -235,6 +285,20 @@ class CommandLine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             _, out = self.run_cli(console(running=""), "do", "launch", "snes", f"{ROMS}/snes/x.sfc", "--roms", ROMS, "--out", d)
         self.assertIn("NOT running", out)
+
+    def test_hand_over_is_not_called_running_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, out = self.run_cli(console(front="com.android.documentsui"), "do", "launch", "snes", f"{ROMS}/snes/x.sfc",
+                                  "--roms", ROMS, "--out", d)
+        self.assertRegex(out.splitlines()[0], "NOT in front.*com.android.documentsui")
+
+    def test_paths_rewritten_by_git_bash(self):
+        for path in ("C:/Program Files/Git/storage/1234-ABCD/Roms", "D:\\Git\\storage/1234-ABCD/Roms", ROMS):
+            with self.subTest(path=path):
+                self.assertEqual(handheld.console_path(path), ROMS)
+        self.assertEqual(handheld.console_path("C:/Program Files/Git/sdcard/ROMs"), "/sdcard/ROMs")
+        args = handheld.build_parser().parse_args(["look", "games", "snes", "--roms", "C:/Program Files/Git/storage/1234-ABCD/Roms"])
+        self.assertEqual(args.roms, ROMS)
 
     def test_games_lists_playable_files_only(self):
         listing = "\n".join(f"{ROMS}/psx/{n}" for n in ("B.chd", "A.cue", "A.bin", "notes.txt", "gamelist.xml", ".hidden")) + "\n"

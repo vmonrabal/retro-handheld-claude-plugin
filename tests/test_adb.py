@@ -128,6 +128,25 @@ class Shell(unittest.TestCase):
         out = result(b"", b"ls: /x: No such file or directory", 1)
         self.assertEqual(Adb("adb", run=lambda *a, **k: out).shell("ls", "/x"), "")
 
+    def test_silent_drop_is_a_lost_connection(self):
+        with self.assertRaisesRegex(HandheldError, "(?i)cable"):
+            Adb("adb", run=lambda *a, **k: result(code=255)).shell("pidof", "x")
+
+    def test_checked_command_reports_stderr(self):
+        for out in (result(err=b"java.lang.SecurityException: INJECT_EVENTS", code=255),
+                    result(b"Starting: Intent", b"Error: Activity class {a/b} does not exist.")):
+            with self.subTest(out=out), self.assertRaisesRegex(HandheldError, "SecurityException|does not exist"):
+                Adb("adb", run=lambda *a, **k: out).shell("x", check=True)
+
+    def test_checked_command_accepts_warnings(self):
+        out = result(b"Starting", b"Warning: Activity not started, intent has been delivered to currently running top-most instance.")
+        self.assertIn("Starting", Adb("adb", run=lambda *a, **k: out).shell("x", check=True))
+
+    def test_adb_server_failure_is_not_a_missing_console(self):
+        out = result(err=b"error: cannot connect to daemon at tcp:5037: Connection refused", code=1)
+        with self.assertRaisesRegex(HandheldError, "cannot connect to daemon"):
+            Adb("adb", run=lambda *a, **k: out).devices()
+
     def test_adb_that_cannot_start(self):
         def run(cmd, **k):
             raise PermissionError("denied")

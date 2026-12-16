@@ -55,10 +55,14 @@ Inside Claude Code:
 The Thor was already set up when the plugin was written, so the first run of each emulator
 has not been replayed with it.
 
+The tool is written to run on Windows, macOS and Linux. So far it has only been tried on Linux
+(WSL), with a simulated console.
+
 ## Privacy
 
 The plugin uploads nothing by itself. Progress, backups and captures go to a `retro-handheld`
 folder where you open Claude Code, with a `.gitignore` that keeps it out of your repositories.
+Before that folder exists, captures go to the temporary folder of your system.
 Captures that Claude looks at are sent to Anthropic, like anything else you show to Claude.
 
 ## Roadmap

@@ -33,6 +33,7 @@ class Evidence:
     foreground: str
     crashes: list = field(default_factory=list)
     captures: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
 
 
 def _absolute(path: str) -> str:
@@ -75,8 +76,34 @@ def build_command(emulator, path, roms, system, core, package, inject="") -> lis
 def _in_front(adb) -> list[str]:
     """Package in front on each screen."""
     text = adb.shell("dumpsys", "activity", "activities")
-    found = re.findall(r"topResumedActivity=ActivityRecord\{\S+ \S+ ([\w.]+)/", text)
+    # Android 12L and later say topResumedActivity; earlier ones use the other two.
+    found = re.findall(r"(?:topResumedActivity=|\bm?ResumedActivity: )ActivityRecord\{\S+ \S+ ([\w.]+)/", text)
     return list(dict.fromkeys(found))
+
+
+def _crashes(log: str, package: str) -> list[str]:
+    """The telling lines of the crashes of one app."""
+    blocks = []
+    for line in log.splitlines():
+        new = "Fatal signal" in line or "FATAL EXCEPTION" in line
+        if "*** ***" in line:
+            new = not blocks or any("*** ***" in x or "FATAL EXCEPTION" in x for x in blocks[-1])
+        if new:
+            blocks.append([])
+        if blocks:
+            blocks[-1].append(line)
+    useful = re.compile(
+        r"Fatal signal|FATAL EXCEPTION|>>>|: signal \d|Abort message|backtrace:|#0[0-5] pc|Exception\b|Error\b|Caused by"
+    )
+    result = []
+    for block in blocks:
+        text = "\n".join(block)
+        owner = re.search(r">>> (\S+) <<<|Process: ([^\s,]+)", text)
+        if owner and (owner[1] or owner[2]).split(":")[0] != package:
+            continue
+        lines = [x for x in block if useful.search(x)]
+        result += lines if owner else [f"(app not identified) {x}" for x in lines]
+    return result[:30]
 
 
 def _installed(adb, launcher) -> str:
@@ -116,6 +143,8 @@ def launch(adb, system, path, roms, emulator=None, core=None, wait=None, out=Pat
 
     names = {c.split("/")[0]: item["name"] for item in LAUNCHERS.values() for c in item["components"]}
     busy = [names[p] for p in _in_front(adb) if p in names]
+    if not busy and adb.shell("pidof", package).strip():
+        busy = [LAUNCHERS[emulator]["name"]]  # in the background, perhaps with a suspended game
     if busy and not replace:
         raise HandheldError(
             f"{busy[0]} is open and may have a game in progress. Ask the owner first, then repeat with --replace."
@@ -124,29 +153,21 @@ def launch(adb, system, path, roms, emulator=None, core=None, wait=None, out=Pat
     screen.wake(adb)
     adb.shell("am", "force-stop", package)
     clock = adb.shell("date", "+%m-%d %H:%M:%S.000").strip()
-    started = adb.shell(*command)
-    error = re.search(r"^Error.*", started, re.M)
-    if error:
-        raise HandheldError(f"Android did not open {LAUNCHERS[emulator]['name']}. {error[0]}")
+    adb.shell(*command, check=True)
     time.sleep(wait)
 
+    running = bool(adb.shell("pidof", package).strip())
     front = _in_front(adb)
-    crashes = [
-        line for line in adb.shell("logcat", "-b", "crash", "-d", "-T", clock).splitlines()
-        if line.strip() and not line.startswith("---------")
-    ]
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    captures = [
-        screen.capture(adb, d, Path(out) / f"{stamp}-{system}-{d.role}{d.logical}.png")
-        for d in screen.list_displays(adb)
-    ]
+    crashes = _crashes(adb.shell("logcat", "-b", "crash", "-d", "-T", clock), package)
+    captures, problems = screen.capture_all(adb, out, system)
     return Evidence(
         package=package,
-        running=bool(adb.shell("pidof", package).strip()),
+        running=running,
         in_front=package in front,
         foreground=", ".join(front),
-        crashes=crashes[:20],
+        crashes=crashes,
         captures=captures,
+        problems=problems,
     )
 
 
