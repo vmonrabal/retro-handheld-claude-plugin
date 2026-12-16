@@ -1,0 +1,11 @@
+{
+  "id": "ayn-thor",
+  "name": "AYN Thor",
+  "status": "tested",
+  "match": { "manufacturer": "AYN", "model": "Thor" },
+  "displays": [
+    { "role": "main", "logical": 0 },
+    { "role": "second", "logical": 4 }
+  ],
+  "notes_file": "ayn-thor.md"
+}
