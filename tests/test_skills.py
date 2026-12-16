@@ -54,6 +54,12 @@ class Skills(unittest.TestCase):
             for rule in rules:
                 self.assertRegex(rule, r'^Bash\((python3|python|py) "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/handheld\.py" look \*\)$')
 
+    def test_the_plugin_can_read_its_own_rules(self):
+        for file, text in self.each():
+            for folder in ("reference", "devices"):
+                with self.subTest(skill=file, folder=folder):  # "//" marks an absolute path
+                    self.assertIn(f"Read(/{ROOT_VAR}/{folder}/**)", front(text)["allowed-tools"])
+
     def test_safety_rules_are_linked(self):
         for _, text in self.each():
             self.assertIn(ROOT_VAR + "/reference/safety.md", text)

@@ -1,7 +1,7 @@
 ---
 name: connect
 description: Connect an Android retro handheld to this computer over USB and find out why it is not detected. Use when setting up USB debugging or ADB, or when the console shows as missing, unauthorized or offline.
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *), Bash(python "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *), Bash(py "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *)
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *), Bash(python "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *), Bash(py "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" look *), Read(/${CLAUDE_PLUGIN_ROOT}/reference/**), Read(/${CLAUDE_PLUGIN_ROOT}/devices/**)
 ---
 
 # Connect a handheld
@@ -15,9 +15,11 @@ Reply in the language the person writes in. Read
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/handheld.py" <command>
 ```
 
-If `python3` does not exist, use `python` or `py`. Commands below are written
-without that prefix. `look` commands only read. `do` commands can change the
-console, and each one needs the owner's permission.
+Keep the quotes and run one command per call: `look` commands written exactly like
+this need no permission. If `python3` does not exist, use `python` or `py`.
+
+Commands below are written without that prefix. `look` commands only read. `do`
+commands can change the console, and each one needs the owner's permission.
 
 ## Steps
 
