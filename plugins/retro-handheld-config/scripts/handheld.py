@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from handheld_lib import launch, screen
+from handheld_lib import launch, progress, screen
 from handheld_lib.adb import Adb, HandheldError, NO_DEVICE, advice, find_adb
 from handheld_lib.device import load_profiles, match_profile, read_info
 
@@ -62,7 +62,10 @@ def look_info(args):
 
 
 def captures_folder(args) -> Path:
-    return Path(args.out) if args.out else Path(tempfile.gettempdir()) / "retro-handheld"
+    if args.out:
+        return Path(args.out)
+    project = progress.path(Path.cwd()).parent
+    return project / "captures" if project.is_dir() else Path(tempfile.gettempdir()) / "retro-handheld"
 
 
 def capture_all(adb, folder: Path, name: str) -> list[Path]:
@@ -125,6 +128,18 @@ def do_stop(args):
     connect(args).shell("am", "force-stop", args.package)
 
 
+def look_progress(args):
+    file = progress.path(Path.cwd())
+    if file.is_file():
+        print(f"{file}\n\n{file.read_text(encoding='utf-8')}")
+    else:
+        print("No setup in progress in this folder. 'do progress-init' creates the file.")
+
+
+def do_progress_init(args):
+    print(progress.init(Path.cwd(), read_info(connect(args))))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -141,6 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     info.add_argument("--json", action="store_true")
     look_at = command(look, "screen", look_screen, "capture every screen and list its controls")
     look_at.add_argument("--out", help="folder for the captures")
+    command(look, "progress", look_progress, "show the setup in progress in this folder")
     games = command(look, "games", look_games, "list the games of one system")
     games.add_argument("system", help="folder name, such as snes")
     games.add_argument("--roms", required=True, help="folder that contains the system folders")
@@ -159,6 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     scroll.add_argument("direction", choices=("up", "down"))
     scroll.add_argument("--display", type=int, default=0)
     command(do, "wake", do_wake, "turn the screen on")
+    command(do, "progress-init", do_progress_init, "create the progress file in this folder")
     start = command(do, "launch", do_launch, "open a game and gather evidence")
     start.add_argument("system", help="folder name, such as snes")
     start.add_argument("path", help="full path of the game on the console")
