@@ -1,0 +1,9 @@
+{
+  "name": "retro-handheld-config",
+  "version": "0.1.0",
+  "description": "Connect, set up and test Android retro handhelds such as the AYN Thor",
+  "author": { "name": "vmonrabal" },
+  "repository": "https://github.com/vmonrabal/retro-handheld-claude-plugin",
+  "license": "MIT",
+  "keywords": ["android", "adb", "emulation", "retro", "handheld"]
+}

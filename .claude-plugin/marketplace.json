@@ -1,0 +1,12 @@
+{
+  "name": "retro-handheld-config",
+  "description": "Set up Android retro handhelds with Claude Code",
+  "owner": { "name": "vmonrabal" },
+  "plugins": [
+    {
+      "name": "retro-handheld-config",
+      "source": "./plugins/retro-handheld-config",
+      "description": "Connect, set up and test Android retro handhelds such as the AYN Thor"
+    }
+  ]
+}
