@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from handheld_lib import screen
+from handheld_lib import launch, screen
 from handheld_lib.adb import Adb, HandheldError, NO_DEVICE, advice, find_adb
 from handheld_lib.device import load_profiles, match_profile, read_info
 
@@ -100,6 +100,31 @@ def do_wake(args):
     screen.wake(connect(args))
 
 
+def look_games(args):
+    games = launch.list_games(connect(args), args.system, args.roms, args.match)
+    print("\n".join(games[: args.limit]))
+    if len(games) > args.limit:
+        print(f"... and {len(games) - args.limit} more. Narrow it with --match.")
+
+
+def do_launch(args):
+    evidence = launch.launch(
+        connect(args), args.system, args.path, args.roms, emulator=args.emulator, core=args.core,
+        wait=args.wait, out=captures_folder(args), replace=args.replace,
+    )
+    print(f"App:      {evidence.package} is {'running' if evidence.running else 'NOT running: it closed'}")
+    print(f"In front: {evidence.foreground or 'unknown'}{'' if evidence.in_front else ' (the emulator is NOT in front)'}")
+    for line in evidence.crashes:
+        print(f"Crash:    {line}")
+    for file in evidence.captures:
+        print(f"Capture:  {file}")
+    print("This does not prove that the game runs. Look at the captures to see what is on screen.")
+
+
+def do_stop(args):
+    connect(args).shell("am", "force-stop", args.package)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -116,6 +141,11 @@ def build_parser() -> argparse.ArgumentParser:
     info.add_argument("--json", action="store_true")
     look_at = command(look, "screen", look_screen, "capture every screen and list its controls")
     look_at.add_argument("--out", help="folder for the captures")
+    games = command(look, "games", look_games, "list the games of one system")
+    games.add_argument("system", help="folder name, such as snes")
+    games.add_argument("--roms", required=True, help="folder that contains the system folders")
+    games.add_argument("--match", default="", help="only names that contain this text")
+    games.add_argument("--limit", type=int, default=50)
 
     do = groups.add_parser("do", help="can change the console").add_subparsers(dest="command", required=True)
     press = command(do, "press", do_press, "press a control by its text")
@@ -129,6 +159,17 @@ def build_parser() -> argparse.ArgumentParser:
     scroll.add_argument("direction", choices=("up", "down"))
     scroll.add_argument("--display", type=int, default=0)
     command(do, "wake", do_wake, "turn the screen on")
+    start = command(do, "launch", do_launch, "open a game and gather evidence")
+    start.add_argument("system", help="folder name, such as snes")
+    start.add_argument("path", help="full path of the game on the console")
+    start.add_argument("--roms", required=True, help="folder that contains the system folders")
+    start.add_argument("--emulator", choices=sorted(launch.LAUNCHERS))
+    start.add_argument("--core", help="RetroArch core, such as snes9x")
+    start.add_argument("--wait", type=int, help="seconds before looking")
+    start.add_argument("--replace", action="store_true", help="close an emulator that is already open")
+    start.add_argument("--out", help="folder for the captures")
+    stop = command(do, "stop", do_stop, "close an app")
+    stop.add_argument("package")
     return parser
 
 

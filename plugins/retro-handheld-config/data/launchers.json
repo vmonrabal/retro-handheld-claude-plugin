@@ -1,0 +1,152 @@
+{
+  "retroarch": {
+    "name": "RetroArch",
+    "components": [
+      "com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture",
+      "com.retroarch.ra32/com.retroarch.browser.retroactivity.RetroActivityFuture",
+      "com.retroarch/com.retroarch.browser.retroactivity.RetroActivityFuture"
+    ],
+    "args": [
+      "--es",
+      "ROM",
+      "{path}",
+      "--es",
+      "LIBRETRO",
+      "/data/data/{package}/cores/{core}_libretro_android.so",
+      "--es",
+      "CONFIGFILE",
+      "/storage/emulated/0/Android/data/{package}/files/retroarch.cfg"
+    ]
+  },
+  "duckstation": {
+    "name": "DuckStation",
+    "components": [
+      "com.github.stenzek.duckstation/.EmulationActivity"
+    ],
+    "args": [
+      "--ez",
+      "resumeState",
+      "false",
+      "--es",
+      "bootPath",
+      "{uri}",
+      "--activity-clear-task",
+      "--activity-clear-top"
+    ]
+  },
+  "nethersx2": {
+    "name": "NetherSX2",
+    "components": [
+      "xyz.aethersx2.android/.EmulationActivity"
+    ],
+    "args": [
+      "-a",
+      "android.intent.action.MAIN",
+      "--es",
+      "bootPath",
+      "{uri}",
+      "--activity-clear-task",
+      "--activity-clear-top"
+    ]
+  },
+  "ppsspp": {
+    "name": "PPSSPP",
+    "components": [
+      "org.ppsspp.ppssppgold/org.ppsspp.ppsspp.PpssppActivity",
+      "org.ppsspp.ppsspp/.PpssppActivity"
+    ],
+    "args": [
+      "-a",
+      "android.intent.action.VIEW",
+      "-c",
+      "android.intent.category.DEFAULT",
+      "-d",
+      "{uri}"
+    ]
+  },
+  "watermelonds": {
+    "name": "WatermelonDS",
+    "components": [
+      "me.magnum.melondualds/me.magnum.melonds.ui.emulator.EmulatorActivity"
+    ],
+    "args": [
+      "-a",
+      "me.magnum.melonds.LAUNCH_ROM",
+      "--es",
+      "uri",
+      "{uri}"
+    ]
+  },
+  "azahar": {
+    "name": "Azahar",
+    "components": [
+      "org.azahar_emu.azahar/org.citra.citra_emu.activities.EmulationActivity"
+    ],
+    "args": [
+      "-d",
+      "{uri}",
+      "--activity-clear-task",
+      "--activity-clear-top"
+    ]
+  },
+  "dolphin": {
+    "name": "Dolphin",
+    "components": [
+      "org.dolphinemu.dolphinemu/.ui.main.TvMainActivity"
+    ],
+    "args": [
+      "-a",
+      "android.intent.action.MAIN",
+      "-c",
+      "android.intent.category.LEANBACK_LAUNCHER",
+      "--es",
+      "AutoStartFile",
+      "{uri}"
+    ]
+  },
+  "cemu": {
+    "name": "Cemu",
+    "components": [
+      "info.cemu.cemu/.emulation.EmulationActivity"
+    ],
+    "args": [
+      "-d",
+      "{uri}"
+    ]
+  },
+  "eden": {
+    "name": "Eden",
+    "components": [
+      "dev.eden.eden_emulator/org.yuzu.yuzu_emu.activities.EmulationActivity"
+    ],
+    "args": [
+      "-a",
+      "android.nfc.action.TECH_DISCOVERED",
+      "-d",
+      "{uri}"
+    ]
+  },
+  "flycast": {
+    "name": "Flycast",
+    "components": [
+      "com.flycast.emulator/.MainActivity"
+    ],
+    "args": [
+      "-a",
+      "android.intent.action.VIEW",
+      "-d",
+      "{uri}"
+    ]
+  },
+  "vita3k": {
+    "name": "Vita3K",
+    "components": [
+      "org.vita3k.emulator/.Emulator"
+    ],
+    "args": [
+      "--esa",
+      "AppStartParameters",
+      "-r,{inject}"
+    ]
+  }
+}
