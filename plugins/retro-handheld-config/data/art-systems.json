@@ -1,0 +1,215 @@
+{
+  "atomiswave": {
+    "libretro": "Atomiswave",
+    "folders": [],
+    "arcade": true
+  },
+  "cps": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [
+      "cps1",
+      "cps2",
+      "cps3"
+    ],
+    "arcade": true
+  },
+  "cps1": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [
+      "cps"
+    ],
+    "arcade": true
+  },
+  "cps2": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [
+      "cps"
+    ],
+    "arcade": true
+  },
+  "cps3": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [
+      "cps"
+    ],
+    "arcade": true
+  },
+  "fbneo": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [
+      "finalburnneo"
+    ],
+    "arcade": true
+  },
+  "mame": {
+    "libretro": "MAME",
+    "folders": [
+      "arcade"
+    ],
+    "arcade": true
+  },
+  "neogeo": {
+    "libretro": "FBNeo - Arcade Games",
+    "folders": [],
+    "arcade": true
+  },
+  "naomi": {
+    "libretro": "Sega - Naomi",
+    "folders": [],
+    "arcade": true
+  },
+  "naomi2": {
+    "libretro": "Sega - Naomi 2",
+    "folders": [],
+    "arcade": true
+  },
+  "dreamcast": {
+    "libretro": "Sega - Dreamcast",
+    "folders": [
+      "dc"
+    ],
+    "arcade": false
+  },
+  "gameandwatch": {
+    "libretro": "Handheld Electronic Game",
+    "folders": [
+      "gw"
+    ],
+    "arcade": false
+  },
+  "gamegear": {
+    "libretro": "Sega - Game Gear",
+    "folders": [
+      "gg"
+    ],
+    "arcade": false
+  },
+  "gb": {
+    "libretro": "Nintendo - Game Boy",
+    "folders": [],
+    "arcade": false
+  },
+  "gbc": {
+    "libretro": "Nintendo - Game Boy Color",
+    "folders": [],
+    "arcade": false
+  },
+  "gba": {
+    "libretro": "Nintendo - Game Boy Advance",
+    "folders": [],
+    "arcade": false
+  },
+  "gc": {
+    "libretro": "Nintendo - GameCube",
+    "folders": [
+      "gamecube",
+      "ngc"
+    ],
+    "arcade": false
+  },
+  "mastersystem": {
+    "libretro": "Sega - Master System - Mark III",
+    "folders": [
+      "sms"
+    ],
+    "arcade": false
+  },
+  "megacd": {
+    "libretro": "Sega - Mega-CD - Sega CD",
+    "folders": [
+      "segacd"
+    ],
+    "arcade": false
+  },
+  "megadrive": {
+    "libretro": "Sega - Mega Drive - Genesis",
+    "folders": [
+      "genesis",
+      "md"
+    ],
+    "arcade": false
+  },
+  "n3ds": {
+    "libretro": "Nintendo - Nintendo 3DS",
+    "folders": [
+      "3ds"
+    ],
+    "arcade": false
+  },
+  "n64": {
+    "libretro": "Nintendo - Nintendo 64",
+    "folders": [],
+    "arcade": false
+  },
+  "nds": {
+    "libretro": "Nintendo - Nintendo DS",
+    "folders": [],
+    "arcade": false
+  },
+  "nes": {
+    "libretro": "Nintendo - Nintendo Entertainment System",
+    "folders": [
+      "famicom"
+    ],
+    "arcade": false
+  },
+  "ngp": {
+    "libretro": "SNK - Neo Geo Pocket",
+    "folders": [],
+    "arcade": false
+  },
+  "ngpc": {
+    "libretro": "SNK - Neo Geo Pocket Color",
+    "folders": [],
+    "arcade": false
+  },
+  "pcengine": {
+    "libretro": "NEC - PC Engine - TurboGrafx 16",
+    "folders": [
+      "tg16",
+      "pce"
+    ],
+    "arcade": false
+  },
+  "ps2": {
+    "libretro": "Sony - PlayStation 2",
+    "folders": [],
+    "arcade": false
+  },
+  "psp": {
+    "libretro": "Sony - PlayStation Portable",
+    "folders": [],
+    "arcade": false
+  },
+  "psx": {
+    "libretro": "Sony - PlayStation",
+    "folders": [
+      "ps1"
+    ],
+    "arcade": false
+  },
+  "saturn": {
+    "libretro": "Sega - Saturn",
+    "folders": [],
+    "arcade": false
+  },
+  "sega32x": {
+    "libretro": "Sega - 32X",
+    "folders": [
+      "32x"
+    ],
+    "arcade": false
+  },
+  "snes": {
+    "libretro": "Nintendo - Super Nintendo Entertainment System",
+    "folders": [
+      "sfc"
+    ],
+    "arcade": false
+  },
+  "wii": {
+    "libretro": "Nintendo - Wii",
+    "folders": [],
+    "arcade": false
+  }
+}
