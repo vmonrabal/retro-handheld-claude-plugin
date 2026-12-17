@@ -13,6 +13,9 @@ DESCRIPTIONS = {
     "tracks, or to rebuild broken arcade sets from other files the owner has.",
     "connect": "Connect an Android retro handheld to this computer over USB and find out why it is not detected. "
     "Use when setting up USB debugging or ADB, or when the console shows as missing, unauthorized or offline.",
+    "scrape": "Put covers and other artwork on a retro handheld for ES-DE, using the images already on the computer "
+    "first and libretro-thumbnails for the rest. Use when the games in the frontend have no covers, or after copying "
+    "new games.",
     "start": "Plan and begin setting up an Android retro handheld such as an AYN Thor, or resume a setup already in "
     "progress. Use when someone has a new handheld, asks where to begin, or wants to continue.",
     "test": "Launch games on a connected Android retro handheld, look at the screen and explain failures. Use when "
@@ -51,7 +54,7 @@ class Skills(unittest.TestCase):
             self.assertLess(len(text.splitlines()), 150)
 
     def test_only_reading_commands_are_preapproved(self):
-        reading = {"check-roms": ["look", "check arcade", "check discs"]}
+        reading = {"check-roms": ["look", "check arcade", "check discs"], "scrape": ["look", "art plan"]}
         for name, text in self.each():
             rules = re.findall(r"Bash\(.*?\)", front(text)["allowed-tools"])
             commands = reading.get(name, ["look"])

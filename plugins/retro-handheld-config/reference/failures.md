@@ -38,6 +38,12 @@ applying the fix.
 | GameCube or Wii ignores the buttons | Dolphin has none assigned | Dolphin, controller settings | Assign them. GameCube and Wii are separate |
 | Wii U ignores the buttons | Cemu has no controller set | Cemu, input settings | Controller 1 as Wii U GamePad, then Setup all inputs |
 
+## Frontend
+
+| What you see | Likely cause | How to check | What to do |
+|---|---|---|---|
+| A multi-disc game in ES-DE shows no cover | The game is a folder (`Game.m3u`) and ES-DE looks for `Game.m3u.png`, not `Game.png` | Look at the name of the image in `downloaded_media/<system>/covers` | Rename the image, or use the `scrape` skill, which names it right |
+
 ## The console
 
 | What you see | Likely cause | What to do |
