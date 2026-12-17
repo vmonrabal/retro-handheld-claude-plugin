@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.parse
+import urllib.request
 from pathlib import Path, PurePosixPath
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -171,3 +173,73 @@ def _by_title(images: Dict[str, Path]) -> Dict[str, Path]:
             titles.setdefault(loose(image), path)
         known = _TITLES[id(images)] = (images, titles)
     return known[1]
+
+
+RAW = "https://raw.githubusercontent.com/libretro-thumbnails"
+TREES = "https://api.github.com/repos/libretro-thumbnails"
+_WORSE = re.compile(r"\((beta|demo|kiosk|proto|prototype|sample|pirate|unl|aftermarket)[^)]*\)", re.I)
+
+
+def get(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "retro-handheld-config"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def repo(system: str) -> str:
+    return SYSTEMS[system]["libretro"].replace(" ", "_")
+
+
+def image_url(system: str, media: str, name: str) -> str:
+    return f"{RAW}/{repo(system)}/master/{MEDIA[media]}/{urllib.parse.quote(name + '.png')}"
+
+
+def libretro_names(system: str, media: str, cache: Path, fetch=get) -> List[str]:
+    """Image names (without .png) libretro has for one system. One request per system, then cached."""
+    if system not in SYSTEMS:
+        return []
+    saved = cache / f"{repo(system)}.json"
+    if saved.exists():
+        paths = json.loads(saved.read_text(encoding="utf-8"))
+    else:
+        try:
+            listing = json.loads(fetch(f"{TREES}/{repo(system)}/git/trees/master?recursive=1"))
+        except (OSError, ValueError):
+            return []
+        if listing.get("truncated"):
+            return []
+        paths = [item["path"] for item in listing.get("tree", []) if item.get("path", "").endswith(".png")]
+        cache.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(paths), encoding="utf-8")
+    prefix = MEDIA[media] + "/"
+    return sorted(p[len(prefix):-4] for p in paths if p.startswith(prefix) and "/" not in p[len(prefix):])
+
+
+def _tags(name: str) -> Set[str]:
+    return {t.strip().lower() for group in re.findall(r"\(([^)]*)\)", name) for t in group.split(",") if t.strip()}
+
+
+def pick_libretro(name: str, candidates: List[str]) -> Optional[Tuple[str, str]]:
+    """The best libretro image for a game: (name, 'exact' or 'probable')."""
+    for wanted in (name, safe(name)):
+        if wanted in candidates:
+            return wanted, "exact"
+    key = loose(name)
+    same = [c for c in candidates if loose(c) == key] if key else []
+    if not same:
+        return None
+    mine = _tags(name)
+    same.sort(key=lambda c: (bool(_WORSE.search(c)), -len(_tags(c) & mine), len(c), c))
+    return same[0], "probable"
+
+
+def arcade_names(game: str, dat_games) -> List[str]:
+    """libretro names for an arcade set: its DAT description, then its parent's."""
+    names, seen = [], set()
+    while game in dat_games and game not in seen:
+        seen.add(game)
+        info = dat_games[game]
+        if info.description:
+            names.append(safe(info.description))
+        game = info.parent
+    return names

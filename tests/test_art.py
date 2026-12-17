@@ -1,10 +1,11 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 import support  # noqa: F401
 from fake_adb import FakeAdb
-from handheld_lib import art
+from handheld_lib import art, roms
 
 ROMS = "/sdcard/ROMs"
 FILES = "\n".join([
@@ -144,6 +145,80 @@ class Loose(unittest.TestCase):
 
     def test_tags_and_discs_are_ignored(self):
         self.assertEqual(art.loose("Grandia (Spain) (Disc 1) [!]"), "grandia")
+
+
+
+def tree(*names, folder="Named_Boxarts"):
+    return json.dumps({"truncated": False, "tree": [{"path": f"{folder}/{n}.png"} for n in names]}).encode()
+
+
+class Getter:
+    def __init__(self, replies):
+        self.replies, self.urls = replies, []
+
+    def __call__(self, url):
+        self.urls.append(url)
+        for key, reply in self.replies.items():
+            if key in url:
+                if isinstance(reply, Exception):
+                    raise reply
+                return reply
+        raise OSError(f"404 {url}")
+
+
+class LibretroNames(unittest.TestCase):
+    def test_reads_the_repository_list_once(self):
+        with tempfile.TemporaryDirectory() as cache:
+            get = Getter({"Nintendo_-_Game_Boy/git/trees": tree("Tetris (World)", "Tetris (World) (Rev 1)")})
+            first = art.libretro_names("gb", "covers", Path(cache), get)
+            again = art.libretro_names("gb", "covers", Path(cache), get)
+        self.assertEqual(first, ["Tetris (World)", "Tetris (World) (Rev 1)"])
+        self.assertEqual(again, first)
+        self.assertEqual(len(get.urls), 1)
+
+    def test_only_the_media_asked_for(self):
+        with tempfile.TemporaryDirectory() as cache:
+            get = Getter({"git/trees": tree("A", folder="Named_Snaps")})
+            self.assertEqual(art.libretro_names("gb", "covers", Path(cache), get), [])
+            self.assertEqual(art.libretro_names("gb", "screenshots", Path(cache), get), ["A"])
+
+    def test_a_list_that_cannot_be_read_is_empty(self):
+        with tempfile.TemporaryDirectory() as cache:
+            self.assertEqual(art.libretro_names("gb", "covers", Path(cache), Getter({})), [])
+
+
+class PickLibretro(unittest.TestCase):
+    def test_same_name_is_exact(self):
+        self.assertEqual(art.pick_libretro("Tetris (World)", ["Tetris (World)", "Tetris (World) (Rev 1)"]),
+                         ("Tetris (World)", "exact"))
+
+    def test_ampersand_name_is_exact(self):
+        self.assertEqual(art.pick_libretro("Mario & Luigi (USA)", ["Mario _ Luigi (USA)"]), ("Mario _ Luigi (USA)", "exact"))
+
+    def test_region_and_languages_in_common_win(self):
+        names = ["Castlevania (USA)", "Castlevania (Europe) (En,Fr,De,Es,It)"]
+        self.assertEqual(art.pick_libretro("Castlevania (Europe) (En,Fr,De,Es,It) (v1.03)", names),
+                         ("Castlevania (Europe) (En,Fr,De,Es,It)", "probable"))
+
+    def test_demos_and_betas_lose(self):
+        names = ["Dr. Mario (World) (Beta)", "Dr. Mario (World) (Rev 1)", "Dr. Mario (Japan) (Demo) (Kiosk)"]
+        self.assertEqual(art.pick_libretro("Dr. Mario (W) (V1.1)", names)[0], "Dr. Mario (World) (Rev 1)")
+
+    def test_no_match(self):
+        self.assertIsNone(art.pick_libretro("Earthbound", ["Tetris (World)"]))
+
+
+class ArcadeNames(unittest.TestCase):
+    def test_description_then_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dat = Path(tmp) / "a.dat"
+            dat.write_text("""<datafile>
+<game name="progear"><description>Progear (USA 010117)</description></game>
+<game name="progearu" cloneof="progear" romof="progear"><description>Progear (USA 010117) / clone?</description></game>
+</datafile>""")
+            games = roms.load_dat(dat)
+        self.assertEqual(art.arcade_names("progearu", games), ["Progear (USA 010117) _ clone_", "Progear (USA 010117)"])
+        self.assertEqual(art.arcade_names("unknown", games), [])
 
 
 if __name__ == "__main__":

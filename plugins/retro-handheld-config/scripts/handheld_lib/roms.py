@@ -49,6 +49,7 @@ class Game:
     romof: Optional[str] = None
     is_bios: bool = False
     bios: Optional[str] = None
+    description: str = ""
 
 
 @dataclass
@@ -78,6 +79,7 @@ def load_dat(path) -> Dict[str, Game]:
         games[node.get("name")] = Game(
             node.get("name"), rom_list, node.get("cloneof"), node.get("romof"),
             node.get("isbios") == "yes" or node.get("runnable") == "no",
+            description=(node.findtext("description") or "").strip(),
         )
     if not games:
         raise HandheldError(f"{path} has no games. Is it a DAT file?")
