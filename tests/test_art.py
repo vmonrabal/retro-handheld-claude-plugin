@@ -269,6 +269,20 @@ class Plan(unittest.TestCase):
         self.assertIn("Named_Boxarts/Tetris%20%28World%29.png", by_name["Tetris (W)"]["urls"][0])
         self.assertEqual(by_name["Earthbound (USA)"]["state"], "missing")
 
+    def test_arcade_bios_sets_are_not_games(self):
+        dat = self.root / "fbneo.dat"
+        dat.write_text("""<datafile>
+<game name="neogeo" isbios="yes"><description>Neo Geo</description></game>
+<game name="mslug" romof="neogeo"><description>Metal Slug</description></game>
+</datafile>""")
+        adb = FakeAdb({
+            f"find {ROMS} -mindepth 2 -maxdepth 2 -type f": f"{ROMS}/neogeo/neogeo.zip\n{ROMS}/neogeo/mslug.zip\n",
+            f"find {ROMS} -mindepth 2 -maxdepth 2 -type d": "",
+        })
+        plan = art.make_plan(adb, ROMS, "/sdcard/ES-DE", [self.root / "pc"], ["covers"], self.root / "cache",
+                             roms.load_dat(dat), fetch=self.get)
+        self.assertEqual([i["name"] for i in plan["items"]], ["mslug"])
+
     def test_command_line_summary_and_file(self):
         out_file = self.root / "plan.json"
         adb = small_console()

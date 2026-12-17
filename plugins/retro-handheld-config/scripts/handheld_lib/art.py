@@ -263,6 +263,8 @@ def make_plan(adb, roms: str, esde: str, sources: List[Path], media: List[str], 
             there = console_media(adb, esde, system, kind)
             candidates = None
             for name in names:
+                if dat_games and name in dat_games and dat_games[name].is_bios:
+                    continue
                 if name in there:
                     already.setdefault(system, {})[kind] = already.get(system, {}).get(kind, 0) + 1
                     continue
