@@ -202,6 +202,14 @@ class Discs(Folder):
         self.assertIn("track 02.raw", problems["g.gdi"])
         self.assertIn("disc2.chd", problems["set.m3u"])
 
+    def test_m3u_that_lists_files_that_are_not_discs(self):
+        (self.games / "g.m3u").write_text("g.chd\ng.sbi\n")
+        (self.games / "g.chd").write_bytes(b"MComprHD" + b"\0" * 8)
+        (self.games / "g.sbi").write_bytes(b"SBI")
+        problems = dict(roms.check_discs(self.games))
+        self.assertIn("g.sbi", problems["g.m3u"])
+        self.assertIn("not a disc", problems["g.m3u"])
+
     def test_good_files_give_no_problems(self):
         (self.games / "ok.cue").write_text('FILE "ok.bin" BINARY\n')
         (self.games / "ok.bin").write_bytes(b"x")

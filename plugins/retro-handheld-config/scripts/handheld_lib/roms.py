@@ -26,6 +26,7 @@ DATS = {
 }
 
 Key = Tuple[str, int]  # (crc, size)
+DISCS = {".chd", ".cue", ".iso", ".bin", ".img", ".pbp", ".cso", ".gdi", ".cdi", ".ccd", ".mds", ".toc", ".rvz"}
 READ_TO_END = {".chd", ".iso", ".bin", ".cso", ".pbp", ".img", ".gdi", ".cdi", ".rvz"}
 
 
@@ -292,6 +293,11 @@ def check_discs(folder, deep: bool = False, names=None) -> List[Tuple[str, str]]
             lost = [f for f in listed if not (path.parent / f).is_file()]
             if lost:
                 problems.append((name, "points to files that are not there: " + ", ".join(lost)))
+            if ext == ".m3u":
+                extra = [f for f in listed if Path(f).suffix.lower() not in DISCS]
+                if extra:
+                    problems.append((name, "lists files that are not a disc: " + ", ".join(extra)
+                                     + ". List only the discs; files such as .sbi work next to their disc"))
             if deep and names is not None:
                 for f in listed:
                     track = path.parent / f

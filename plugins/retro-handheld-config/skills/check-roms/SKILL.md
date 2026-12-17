@@ -66,6 +66,13 @@ they point to.
 When a list file points to the wrong name, do not edit the original: write a fixed
 copy next to the progress file and copy that one to the console.
 
+On the console, ES-DE lists a disc folder as a second entry next to its `.m3u`. Use
+ES-DE's folder-as-file layout instead: a folder named `Game.m3u` that holds the discs
+and a `Game.m3u` file listing them by name.
+
+Naomi GD-ROM games need their disc folder (for example `ikaruga/gdl-0010.chd`) next to
+the zip. Copy both.
+
 ## Report
 
 Give a short table per system: how many will start, how many can be repaired, what
