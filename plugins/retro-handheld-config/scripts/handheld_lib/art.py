@@ -195,8 +195,11 @@ def image_url(system: str, media: str, name: str) -> str:
     return f"{RAW}/{repo(system)}/master/{MEDIA[media]}/{urllib.parse.quote(name + '.png')}"
 
 
-def libretro_names(system: str, media: str, cache: Path, fetch=get) -> List[str]:
-    """Image names (without .png) libretro has for one system. One request per system, then cached."""
+def libretro_names(system: str, media: str, cache: Path, fetch=get) -> Optional[List[str]]:
+    """Image names (without .png) libretro has for one system. One request per system, then cached.
+
+    None when the list could not be read (no network, GitHub's limit of requests).
+    """
     if system not in SYSTEMS:
         return []
     saved = cache / f"{repo(system)}.json"
@@ -206,9 +209,9 @@ def libretro_names(system: str, media: str, cache: Path, fetch=get) -> List[str]
         try:
             listing = json.loads(fetch(f"{TREES}/{repo(system)}/git/trees/master?recursive=1"))
         except (OSError, ValueError):
-            return []
+            return None
         if listing.get("truncated"):
-            return []
+            return None
         paths = [item["path"] for item in listing.get("tree", []) if item.get("path", "").endswith(".png")]
         cache.mkdir(parents=True, exist_ok=True)
         saved.write_text(json.dumps(paths), encoding="utf-8")
@@ -256,7 +259,7 @@ def make_plan(adb, roms: str, esde: str, sources: List[Path], media: List[str], 
     fetch = fetch or get
     indexes = {m: index_sources(sources, m) for m in media}
     already: Dict[str, Dict[str, int]] = {}
-    items = []
+    items, warnings = [], []
     for system, names in console_games(adb, roms, systems).items():
         info = SYSTEMS.get(system, {})
         for kind in media:
@@ -281,12 +284,16 @@ def make_plan(adb, roms: str, esde: str, sources: List[Path], media: List[str], 
                 elif info:
                     if candidates is None:
                         candidates = libretro_names(system, kind, cache, fetch)
+                        if candidates is None:
+                            candidates = []
+                            warnings.append(f"Could not read libretro's list for {system} ({kind}): those games "
+                                            "show as not found. Try again later.")
                     pick = pick_libretro(name, candidates)
                     if pick:
                         item.update(state="libretro", how=pick[1], libretro=pick[0],
                                     urls=[image_url(system, kind, pick[0])])
                 items.append(item)
-    return {"esde": esde, "already": already, "items": items}
+    return {"esde": esde, "already": already, "items": items, "warnings": warnings}
 
 
 def summary(plan: dict) -> List[str]:
@@ -302,6 +309,8 @@ def summary(plan: dict) -> List[str]:
         f"{c.get('libretro', 0)} from libretro, {c.get('missing', 0)} not found"
         for s, c in sorted(counts.items())
     ]
+    if plan.get("warnings"):
+        lines += [""] + plan["warnings"]
     probable = [i for i in plan["items"] if i["how"] == "probable"]
     if probable:
         lines += ["", "Matched by title only, check these:"]

@@ -186,9 +186,10 @@ class LibretroNames(unittest.TestCase):
             self.assertEqual(art.libretro_names("gb", "covers", Path(cache), get), [])
             self.assertEqual(art.libretro_names("gb", "screenshots", Path(cache), get), ["A"])
 
-    def test_a_list_that_cannot_be_read_is_empty(self):
+    def test_a_list_that_cannot_be_read_is_none_and_not_cached(self):
         with tempfile.TemporaryDirectory() as cache:
-            self.assertEqual(art.libretro_names("gb", "covers", Path(cache), Getter({})), [])
+            self.assertIsNone(art.libretro_names("gb", "covers", Path(cache), Getter({})))
+            self.assertEqual(list(Path(cache).iterdir()), [])
 
 
 class PickLibretro(unittest.TestCase):
@@ -268,6 +269,12 @@ class Plan(unittest.TestCase):
         self.assertEqual(by_name["Tetris (W)"]["how"], "probable")
         self.assertIn("Named_Boxarts/Tetris%20%28World%29.png", by_name["Tetris (W)"]["urls"][0])
         self.assertEqual(by_name["Earthbound (USA)"]["state"], "missing")
+
+    def test_says_when_a_libretro_list_could_not_be_read(self):
+        self.get = Getter({})
+        plan = self.plan()
+        self.assertTrue(any("gb" in w and "libretro" in w for w in plan["warnings"]), plan["warnings"])
+        self.assertIn(plan["warnings"][0], "\n".join(art.summary(plan)))
 
     def test_arcade_bios_sets_are_not_games(self):
         dat = self.root / "fbneo.dat"
