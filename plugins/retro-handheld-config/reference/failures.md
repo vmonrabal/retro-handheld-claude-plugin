@@ -19,7 +19,7 @@ applying the fix.
 | "Storage access failed" in Flycast | It only has access to the parent folder | Other Flycast systems may work | Add each system folder in Flycast, one by one |
 | The emulator opens on its game list | No access to that folder, or the launch command was ignored | Open the game from inside the emulator | Give the emulator access to the system folder, such as `Roms/ps2` |
 | A 3DS game does not open in Azahar | It is encrypted. The extension does not tell | Try another game known to be decrypted | The owner dumps it again, decrypted |
-| An arcade game reports missing files | The set is for another emulator version, or needs its parent or BIOS `.zip` | Read the list of missing files | Try FinalBurn Neo or MAME. Not every game runs on both |
+| An arcade game reports missing files | The set is for another emulator version, or needs its parent or BIOS `.zip` | Read the list of missing files | Check the set against the emulator's list with the `check-roms` skill. Not every game runs on both FinalBurn Neo and MAME |
 | A Switch game opens from ES-DE but not from this tool | ES-DE gives Eden temporary access to the file. This tool cannot, so Eden needs its own access to the folder | Open it from ES-DE | Add the folder inside Eden, or test Switch from ES-DE. It is not a broken game |
 | Eden reports a key error | The keys are older than the firmware | Compare versions | The owner dumps keys of the same version or later |
 | One game fails and the rest of the system works | Damaged file | Compare its size or checksum with the owner's original | Copy it again and check the size |

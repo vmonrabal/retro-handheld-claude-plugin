@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Look at and control an Android retro handheld over USB.
+"""Look at and control an Android retro handheld over USB, and check game files.
 
 'look' commands only read. 'do' commands can change what is on the console.
+'check' commands look at game files on this computer; only 'check repair' and
+'check dat' write, and only new files.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
 from pathlib import Path
 
-from handheld_lib import launch, progress, screen
+from handheld_lib import launch, progress, roms, screen
 from handheld_lib.adb import Adb, HandheldError, NO_DEVICE, advice, find_adb
 from handheld_lib.device import load_profiles, match_profile, read_info
 
@@ -154,6 +157,65 @@ def do_progress_init(args):
     print(progress.init(Path.cwd(), read_info(connect(args))))
 
 
+def read_names(value):
+    if value is None:
+        return None
+    path = Path(value)
+    items = path.read_text(encoding="utf-8").splitlines() if path.is_file() else value.split(",")
+    return [item.strip() for item in items if item.strip()]
+
+
+def check_arcade(args):
+    results = roms.audit_folder(args.folder, roms.load_dat(args.dat), [Path(s) for s in args.source], read_names(args.names))
+    if args.json:
+        print(json.dumps([vars(r) for r in results], indent=1))
+        return
+    for r in results:
+        detail = f" {r.needs}" if r.needs else (": " + ", ".join(r.missing) if r.missing else "")
+        fix = "  (repairable)" if r.repairable and r.status != "complete" else ""
+        print(f"{r.name:16} {r.status}{detail}{fix}")
+    counts = {}
+    for r in results:
+        key = "missing files" if r.status.startswith("missing") else r.status
+        counts[key] = counts.get(key, 0) + 1
+    repairable = sum(r.repairable and r.status != "complete" for r in results)
+    print("\n" + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())) + f". Repairable: {repairable}.")
+
+
+def check_repair(args):
+    written = roms.repair(args.folder, roms.load_dat(args.dat), [Path(s) for s in args.source], args.out, read_names(args.names))
+    for path in written:
+        print(f"Wrote {path}")
+    print(f"{len(written)} sets written to {args.out}. The original files were not changed.")
+
+
+def check_discs(args):
+    problems = roms.check_discs(args.folder, deep=args.deep)
+    for name, problem in problems:
+        print(f"{name}: {problem}")
+    print(f"{len(problems)} problems found{'' if args.deep else ' (add --deep to read every image to the end)'}.")
+
+
+def check_dat(args):
+    import urllib.request
+    folder = Path(args.to) if args.to else (progress.path(Path.cwd()).parent / "dats")
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"{args.name}.dat"
+    partial = folder / f"{args.name}.dat.part"
+    try:
+        with urllib.request.urlopen(roms.DATS[args.name], timeout=120) as response:
+            partial.write_bytes(response.read())
+        sets = len(roms.load_dat(partial))
+    except (OSError, HandheldError) as error:
+        partial.unlink(missing_ok=True)
+        raise HandheldError(
+            f"The {args.name} DAT downloaded from {roms.DATS[args.name]} is broken or did not download ({error}). "
+            "Nothing was saved. Try again later, or use an older copy of the file."
+        )
+    os.replace(partial, target)
+    print(f"{target} ({sets} sets)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -201,6 +263,32 @@ def build_parser() -> argparse.ArgumentParser:
     start.add_argument("--out", help="folder for the captures")
     stop = command(do, "stop", do_stop, "close an app")
     stop.add_argument("app", help="its package, or the name of an emulator")
+
+    check = groups.add_parser("check", help="check game files on this computer").add_subparsers(dest="command", required=True)
+
+    def files(name, handler, help):
+        sub = check.add_parser(name, help=help)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    def arcade_options(sub):
+        sub.add_argument("folder", help="folder with the arcade zips")
+        sub.add_argument("--dat", required=True, help="the emulator's DAT file ('check dat' downloads it)")
+        sub.add_argument("--source", action="append", default=[], help="other folder with zips to repair from; repeat it")
+        sub.add_argument("--names", help="only these sets: a file with one per line, or names separated by commas")
+
+    arcade = files("arcade", check_arcade, "compare arcade zips with the emulator's DAT")
+    arcade_options(arcade)
+    arcade.add_argument("--json", action="store_true")
+    fix = files("repair", check_repair, "write complete sets to a new folder")
+    arcade_options(fix)
+    fix.add_argument("--out", required=True, help="new folder for the rebuilt zips")
+    discs = files("discs", check_discs, "find disc images that point to missing files, and damaged zips")
+    discs.add_argument("folder")
+    discs.add_argument("--deep", action="store_true", help="also read every image to the end")
+    dat = files("dat", check_dat, "download an official DAT")
+    dat.add_argument("name", choices=sorted(roms.DATS))
+    dat.add_argument("--to", help="folder for the DAT")
     return parser
 
 

@@ -7,7 +7,7 @@ looks at the screen to check whether they run.
 It comes out of setting up a real AYN Thor, and carries the problems that came up and how
 they were solved.
 
-> Early version. It connects, plans and tests. Skills to install and configure everything
+> Early version. It connects, plans, checks arcade and disc files, and tests. Skills to install and configure everything
 > else are on the way.
 
 ## Skills
@@ -16,6 +16,7 @@ they were solved.
 |---|---|---|
 | `/retro-handheld-config:connect` | Connects the console and finds out why it is not detected | "My console does not show up" |
 | `/retro-handheld-config:start` | Plans the setup, or continues one | "I have a new AYN Thor, where do I begin?" |
+| `/retro-handheld-config:check-roms` | Checks arcade sets and disc images on your computer, and rebuilds broken arcade sets from your other files | "Will my Neo Geo games run with FinalBurn Neo?" |
 | `/retro-handheld-config:test` | Opens games, looks at the screen, explains failures | "My PS2 games show a black screen" |
 
 You do not need to remember the names. Describe the problem, in any language.
@@ -67,7 +68,7 @@ Captures that Claude looks at are sent to Anthropic, like anything else you show
 
 ## Roadmap
 
-`check-roms`, `check-bios`, `scrape`, `install-apps`, `config-emulators` and
+`check-bios`, `scrape`, `install-apps`, `config-emulators` and
 `config-frontend`. After that, more consoles and Linux handhelds.
 
 ## Contributing

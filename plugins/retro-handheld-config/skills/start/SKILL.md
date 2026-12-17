@@ -62,7 +62,8 @@ Show the plan to the owner and wait for a yes before changing anything.
 
 ## 5. Do the work
 
-This version has skills for connecting, planning and testing. For the other steps,
+This version has skills for connecting, planning, checking game files (`check-roms`,
+before step 1, for arcade games and disc images) and testing. For the other steps,
 say that there is no dedicated skill yet and offer to do them by hand, under the
 same safety rules. Folder names and emulators for each system are in
 `${CLAUDE_PLUGIN_ROOT}/data/systems.json`, and known problems in

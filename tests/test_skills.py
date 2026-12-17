@@ -8,6 +8,9 @@ import handheld
 SKILLS = support.PLUGIN / "skills"
 ROOT_VAR = "${CLAUDE_PLUGIN_ROOT}"
 DESCRIPTIONS = {
+    "check-roms": "Check game files on the computer before copying them to a retro handheld. Use when arcade games "
+    "(FinalBurn Neo, CPS, Neo Geo, MAME) may be incomplete or need a parent or BIOS, when disc images may be missing "
+    "tracks, or to rebuild broken arcade sets from other files the owner has.",
     "connect": "Connect an Android retro handheld to this computer over USB and find out why it is not detected. "
     "Use when setting up USB debugging or ADB, or when the console shows as missing, unauthorized or offline.",
     "start": "Plan and begin setting up an Android retro handheld such as an AYN Thor, or resume a setup already in "
@@ -47,12 +50,15 @@ class Skills(unittest.TestCase):
         for _, text in self.each():
             self.assertLess(len(text.splitlines()), 150)
 
-    def test_only_look_is_preapproved(self):
-        for _, text in self.each():
+    def test_only_reading_commands_are_preapproved(self):
+        reading = {"check-roms": ["look", "check arcade", "check discs"]}
+        for name, text in self.each():
             rules = re.findall(r"Bash\(.*?\)", front(text)["allowed-tools"])
-            self.assertEqual(len(rules), 3)
+            commands = reading.get(name, ["look"])
+            self.assertEqual(len(rules), 3 * len(commands))
             for rule in rules:
-                self.assertRegex(rule, r'^Bash\((python3|python|py) "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/handheld\.py" look \*\)$')
+                self.assertRegex(rule, r'^Bash\((python3|python|py) "\$\{CLAUDE_PLUGIN_ROOT\}/scripts/handheld\.py" '
+                                 r'(' + "|".join(commands) + r') \*\)$')
 
     def test_the_plugin_can_read_its_own_rules(self):
         for file, text in self.each():
@@ -82,7 +88,7 @@ class Skills(unittest.TestCase):
         seen = 0
         files = skill_files() + sorted((support.PLUGIN / "reference").glob("*.md"))
         for file in files:
-            for command in re.findall(r"`((?:look|do) [^`]+)`", file.read_text(encoding="utf-8")):
+            for command in re.findall(r"`((?:look|do|check) [^`]+)`", file.read_text(encoding="utf-8")):
                 with self.subTest(file=file.name, command=command):
                     seen += 1
                     group, name, *arguments = shlex.split(command)
