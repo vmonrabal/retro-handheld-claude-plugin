@@ -190,7 +190,7 @@ def check_repair(args):
 
 
 def check_discs(args):
-    problems = roms.check_discs(args.folder, deep=args.deep)
+    problems = roms.check_discs(args.folder, deep=args.deep, names=read_names(args.names))
     for name, problem in problems:
         print(f"{name}: {problem}")
     print(f"{len(problems)} problems found{'' if args.deep else ' (add --deep to read every image to the end)'}.")
@@ -286,6 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     discs = files("discs", check_discs, "find disc images that point to missing files, and damaged zips")
     discs.add_argument("folder")
     discs.add_argument("--deep", action="store_true", help="also read every image to the end")
+    discs.add_argument("--names", help="only these files: a file with one per line, or names separated by commas")
     dat = files("dat", check_dat, "download an official DAT")
     dat.add_argument("name", choices=sorted(roms.DATS))
     dat.add_argument("--to", help="folder for the DAT")

@@ -59,7 +59,12 @@ owner wants to go further.
 
 Run `check discs FOLDER`. It finds `.cue`, `.gdi` and `.m3u` files that point to
 tracks that are not there, and damaged zips. Add `--deep` to read every image to the
-end. It is slow, but it finds copies damaged by a bad card or cable.
+end. It is slow, but it finds copies damaged by a bad card or cable. With `--names`,
+it checks only the chosen files, wherever they are under the folder, and the tracks
+they point to.
+
+When a list file points to the wrong name, do not edit the original: write a fixed
+copy next to the progress file and copy that one to the console.
 
 ## Report
 

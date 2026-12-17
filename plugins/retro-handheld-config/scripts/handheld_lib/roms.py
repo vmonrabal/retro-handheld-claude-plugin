@@ -270,16 +270,35 @@ def _reads_to_end(path: Path) -> Optional[str]:
     return None
 
 
-def check_discs(folder, deep: bool = False) -> List[Tuple[str, str]]:
-    """Problems with disc images and zips under a folder, as (file, problem)."""
+def check_discs(folder, deep: bool = False, names=None) -> List[Tuple[str, str]]:
+    """Problems with disc images and zips under a folder, as (file, problem).
+
+    With names, only files with those names, wherever they are under the folder, and
+    with deep also the tracks and discs they point to.
+    """
     folder, problems = Path(folder), []
-    for path in sorted(p for p in folder.rglob("*") if p.is_file()):
+    files = sorted(p for p in folder.rglob("*") if p.is_file())
+    if names is not None:
+        wanted = set(names)
+        picked = [p for p in files if p.name in wanted]
+        for missing in sorted(wanted - {p.name for p in picked}):
+            problems.append((missing, "not found under " + str(folder)))
+        files = picked
+    for path in files:
         name, ext = path.relative_to(folder).as_posix(), path.suffix.lower()
         if ext in LISTS:
             text = path.read_text(encoding="utf-8", errors="replace")
-            lost = [f for f in LISTS[ext](text) if not (path.parent / f).is_file()]
+            listed = LISTS[ext](text)
+            lost = [f for f in listed if not (path.parent / f).is_file()]
             if lost:
                 problems.append((name, "points to files that are not there: " + ", ".join(lost)))
+            if deep and names is not None:
+                for f in listed:
+                    track = path.parent / f
+                    if track.is_file() and track.suffix.lower() in READ_TO_END:
+                        problem = _reads_to_end(track)
+                        if problem:
+                            problems.append((track.relative_to(folder).as_posix(), problem))
         elif ext == ".zip":
             if _members(path) is None:
                 problems.append((name, "is a damaged zip"))

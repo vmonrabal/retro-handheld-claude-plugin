@@ -213,6 +213,19 @@ class Discs(Folder):
         self.assertEqual(roms.check_discs(self.games), [])
         self.assertEqual([p for p, _ in roms.check_discs(self.games, deep=True)], ["bad.chd"])
 
+    def test_only_the_named_files_and_what_they_point_to(self):
+        (self.games / "sub").mkdir()
+        (self.games / "sub" / "pick.m3u").write_text("d1.chd\n")
+        (self.games / "sub" / "d1.chd").write_bytes(b"garbage")
+        (self.games / "other.chd").write_bytes(b"garbage")
+        (self.games / "x.zip").write_bytes(b"PK broken")
+        found = roms.check_discs(self.games, deep=True, names={"pick.m3u"})
+        self.assertEqual([p for p, _ in found], ["sub/d1.chd"])
+
+    def test_named_files_that_are_not_there(self):
+        found = dict(roms.check_discs(self.games, names={"lost.iso"}))
+        self.assertIn("not found", found["lost.iso"])
+
     def test_damaged_zip_in_any_folder(self):
         (self.games / "x.zip").write_bytes(b"PK broken")
         self.assertEqual([p for p, _ in roms.check_discs(self.games)], ["x.zip"])
@@ -266,6 +279,15 @@ class Command(Folder):
         self.assertEqual(code, 1)
         self.assertIn("broken", err.getvalue())
         self.assertEqual(list((self.root / "dats").glob("*")), [])
+
+    def test_discs_with_names(self):
+        (self.games / "ok.cue").write_text('FILE "ok.bin" BINARY\n')
+        (self.games / "ok.bin").write_bytes(b"x")
+        listing = self.root / "names.txt"
+        listing.write_text("ok.cue\nlost.chd\n", encoding="utf-8")
+        _, text = self.run_cli("check", "discs", str(self.games), "--names", str(listing), "--deep")
+        self.assertIn("lost.chd: not found", text)
+        self.assertIn("1 problems found", text)
 
     def test_dat_names_the_official_sources(self):
         self.assertEqual(set(roms.DATS), {"fbneo", "mame2003-plus"})
