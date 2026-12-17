@@ -287,5 +287,67 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(json.loads(out_file.read_text())["items"]), 3)
 
 
+
+IMAGE = b"\x89PNG\r\n\x1a\n" + b"x" * 40
+
+
+def wanted(name="Tetris (W)", *libretro):
+    libretro = libretro or ("Tetris (World)",)
+    return {"system": "gb", "name": name, "media": "covers", "state": "libretro", "how": "probable",
+            "libretro": libretro[0], "urls": [art.image_url("gb", "covers", n) for n in libretro]}
+
+
+class Fetch(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_saves_the_image_and_marks_it_local(self):
+        plan = {"items": [wanted()]}
+        problems = art.fetch_images(plan, self.cache, Getter({"Tetris%20%28World%29.png": IMAGE}))
+        item = plan["items"][0]
+        self.assertEqual(problems, [])
+        self.assertEqual(item["state"], "local")
+        self.assertEqual(Path(item["source"]).read_bytes(), IMAGE)
+        self.assertEqual(list(self.cache.rglob("*.part")), [])
+
+    def test_cached_image_is_not_downloaded_again(self):
+        art.fetch_images({"items": [wanted()]}, self.cache, Getter({"Tetris": IMAGE}))
+        get = Getter({})
+        plan = {"items": [wanted()]}
+        self.assertEqual(art.fetch_images(plan, self.cache, get), [])
+        self.assertEqual(get.urls, [])
+        self.assertEqual(plan["items"][0]["state"], "local")
+
+    def test_follows_a_git_symlink_once(self):
+        get = Getter({"Tetris%20%28World%29%20%28Rev%201%29.png": b"Tetris (World).png",
+                      "Tetris%20%28World%29.png": IMAGE})
+        plan = {"items": [wanted("Tetris (W)", "Tetris (World) (Rev 1)")]}
+        self.assertEqual(art.fetch_images(plan, self.cache, get), [])
+        self.assertEqual(Path(plan["items"][0]["source"]).read_bytes(), IMAGE)
+
+    def test_tries_the_next_name(self):
+        plan = {"items": [wanted("progearu", "Progear (clone)", "Progear")]}
+        self.assertEqual(art.fetch_images(plan, self.cache, Getter({"/Progear.png": IMAGE})), [])
+        self.assertEqual(plan["items"][0]["state"], "local")
+
+    def test_not_an_image_is_a_problem(self):
+        plan = {"items": [wanted()]}
+        problems = art.fetch_images(plan, self.cache, Getter({"Tetris": b"<html>rate limited</html>" * 80}))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("Tetris (W)", problems[0])
+        self.assertEqual(plan["items"][0]["state"], "libretro")
+        self.assertEqual(list(self.cache.rglob("*.png")), [])
+
+    def test_local_items_are_left_alone(self):
+        item = {"system": "gb", "name": "X", "media": "covers", "state": "local", "how": "exact", "source": "/x.png"}
+        get = Getter({})
+        self.assertEqual(art.fetch_images({"items": [item]}, self.cache, get), [])
+        self.assertEqual(get.urls, [])
+
+
 if __name__ == "__main__":
     unittest.main()

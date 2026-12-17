@@ -241,6 +241,23 @@ def art_plan(args):
         print(f"\nPlan saved to {args.out}")
 
 
+def read_plan(path) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise HandheldError(f"I could not read the plan {path} ({error}). Run 'art plan --out' first.")
+
+
+def art_fetch(args):
+    plan = read_plan(args.plan)
+    before = sum(1 for i in plan["items"] if i["state"] == "libretro")
+    problems = art.fetch_images(plan, art_cache(args))
+    Path(args.plan).write_text(json.dumps(plan, indent=1, ensure_ascii=False), encoding="utf-8")
+    print(f"{before - len(problems)} of {before} images from libretro are ready.")
+    if problems:
+        print("Not downloaded:\n" + "\n".join(f"  {p}" for p in problems))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -327,6 +344,10 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--cache", help="folder for libretro lists and images")
     plan.add_argument("--out", help="save the plan to this file")
     plan.add_argument("--json", action="store_true")
+    fetch = images.add_parser("fetch", help="download the libretro images of a plan")
+    fetch.add_argument("plan")
+    fetch.add_argument("--cache", help="folder for libretro lists and images")
+    fetch.set_defaults(handler=art_fetch)
     return parser
 
 

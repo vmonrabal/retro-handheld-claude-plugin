@@ -310,3 +310,51 @@ def summary(plan: dict) -> List[str]:
         lines += ["", "Not found:"]
         lines += [f"  {i['system']} ({i['media']}): {i['name']}" for i in missing]
     return lines
+
+
+SIGNATURES = (b"\x89PNG", b"\xff\xd8\xff")
+
+
+def is_image(data: bytes) -> bool:
+    return data.startswith(SIGNATURES)
+
+
+def _download(url: str, fetch) -> bytes:
+    """An image from libretro. A short text answer is a git symlink: follow it once."""
+    data = fetch(url)
+    if not is_image(data) and len(data) < 512:
+        target = data.decode("utf-8", "replace").strip()
+        if target.lower().endswith(".png") and "\n" not in target:
+            data = fetch(url.rsplit("/", 1)[0] + "/" + urllib.parse.quote(target.rsplit("/", 1)[-1]))
+    if not is_image(data):
+        raise ValueError("the answer is not an image")
+    return data
+
+
+def fetch_images(plan: dict, cache: Path, fetch=None) -> List[str]:
+    """Download the libretro images of a plan into the cache. Returns the problems."""
+    fetch = fetch or get
+    problems = []
+    for item in plan["items"]:
+        if item["state"] != "libretro":
+            continue
+        errors = []
+        for url in item.get("urls", []):
+            name = urllib.parse.unquote(url.rsplit("/", 1)[-1])
+            folder = cache / "images" / item["system"] / item["media"]
+            path = folder / name
+            if not (path.exists() and is_image(path.read_bytes()[:4])):
+                try:
+                    data = _download(url, fetch)
+                except (OSError, ValueError) as error:
+                    errors.append(f"{name}: {error}")
+                    continue
+                folder.mkdir(parents=True, exist_ok=True)
+                partial = path.with_name(path.name + ".part")
+                partial.write_bytes(data)
+                os.replace(partial, path)
+            item.update(state="local", source=str(path))
+            break
+        else:
+            problems.append(f"{item['system']} ({item['media']}): {item['name']}: " + "; ".join(errors or ["no address"]))
+    return problems
