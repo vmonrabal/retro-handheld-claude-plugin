@@ -349,5 +349,66 @@ class Fetch(unittest.TestCase):
         self.assertEqual(get.urls, [])
 
 
+
+MEDIA_ROOT = "/sdcard/ES-DE/downloaded_media"
+PSX = f"{MEDIA_ROOT}/psx/covers"
+
+
+class Push(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        make(self.root, "pc/a.png", "pc/b.jpg", "pc/c.png")
+        self.items = [
+            {"system": "psx", "name": "Alundra (Europe)", "media": "covers", "state": "local", "source": str(self.root / "pc/a.png")},
+            {"system": "psx", "name": "Grandia.m3u", "media": "covers", "state": "local", "source": str(self.root / "pc/b.jpg")},
+            {"system": "psx", "name": "Already", "media": "covers", "state": "local", "source": str(self.root / "pc/c.png")},
+            {"system": "psx", "name": "Nothing", "media": "covers", "state": "missing"},
+        ]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def push(self, after):
+        adb = FakeAdb({f"find {PSX} -maxdepth 1 -type f": [f"{PSX}/Already.png\n", after]})
+        staging = self.root / "staging"
+        staging.mkdir()
+        done = art.push_images(adb, {"items": self.items}, "/sdcard/ES-DE", staging)
+        return adb, staging, done
+
+    def test_stops_es_de_and_copies_only_what_is_missing(self):
+        after = f"{PSX}/Already.png\n{PSX}/Alundra (Europe).png\n{PSX}/Grandia.m3u.jpg\n"
+        adb, staging, (count, problems) = self.push(after)
+        self.assertEqual(adb.calls[0], "am force-stop org.es_de.frontend")
+        self.assertEqual(sorted(p.name for p in (staging / "psx" / "covers").iterdir()),
+                         ["Alundra (Europe).png", "Grandia.m3u.jpg"])
+        self.assertEqual([c for c in adb.calls if c == MEDIA_ROOT], [MEDIA_ROOT])
+        self.assertEqual((count, problems), (2, []))
+
+    def test_reports_images_that_did_not_arrive(self):
+        _, _, (count, problems) = self.push(f"{PSX}/Already.png\n{PSX}/Alundra (Europe).png\n")
+        self.assertEqual(count, 1)
+        self.assertIn("Grandia.m3u", problems[0])
+
+    def test_nothing_to_copy(self):
+        for item in self.items:
+            item["state"] = "missing"
+        adb, _, done = self.push("")
+        self.assertEqual(done, (0, []))
+        self.assertNotIn(MEDIA_ROOT, adb.calls)
+
+
+class AdbPush(unittest.TestCase):
+    def test_windows_adb_from_wsl_gets_a_windows_path(self):
+        from handheld_lib import adb as A
+        seen = []
+        tool = A.Adb("C:/tools/adb.exe", run=lambda command, **_: seen.append(command) or
+                     __import__("subprocess").CompletedProcess([], 0, b"1 file pushed", b""))
+        with mock.patch.object(A, "is_wsl", return_value=True), \
+                mock.patch.object(A, "windows_path", return_value="\\\\wsl\\x\\staging"):
+            tool.push(Path("/home/x/staging"), "/sdcard/ES-DE/downloaded_media")
+        self.assertEqual(seen[0][-3:], ["push", "\\\\wsl\\x\\staging\\.", "/sdcard/ES-DE/downloaded_media"])
+
+
 if __name__ == "__main__":
     unittest.main()

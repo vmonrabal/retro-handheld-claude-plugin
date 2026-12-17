@@ -258,6 +258,16 @@ def art_fetch(args):
         print("Not downloaded:\n" + "\n".join(f"  {p}" for p in problems))
 
 
+def art_push(args):
+    plan = read_plan(args.plan)
+    with tempfile.TemporaryDirectory() as staging:
+        print("Closing ES-DE so it reads the new images when it opens again.")
+        count, problems = art.push_images(connect(args), plan, args.esde or plan.get("esde", "/sdcard/ES-DE"), Path(staging))
+    print(f"Copied {count} images. Nothing on the console was replaced.")
+    if problems:
+        print("Problems:\n" + "\n".join(f"  {p}" for p in problems))
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -348,6 +358,9 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("plan")
     fetch.add_argument("--cache", help="folder for libretro lists and images")
     fetch.set_defaults(handler=art_fetch)
+    push = command(images, "push", art_push, "copy the plan's images to ES-DE; closes ES-DE, replaces nothing")
+    push.add_argument("plan")
+    push.add_argument("--esde", type=console_path, help="ES-DE folder on the console (default: the plan's)")
     return parser
 
 

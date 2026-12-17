@@ -46,6 +46,14 @@ def is_wsl() -> bool:
     return bool(os.environ.get("WSL_DISTRO_NAME"))
 
 
+def windows_path(path) -> str:
+    """The Windows form of a WSL path, for adb.exe."""
+    done = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True)
+    if done.returncode:
+        raise HandheldError(f"I could not turn {path} into a Windows path: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
 def sdk_candidates() -> list[Path]:
     """Usual places where Android tools live, on each system."""
     roots = [Path.home() / "Library/Android/sdk", Path.home() / "Android/Sdk"]
@@ -171,3 +179,13 @@ class Adb:
 
     def exec_out(self, *args: str, timeout: float = 30) -> bytes:
         return self._call(["exec-out", shlex.join(args)], timeout).stdout
+
+
+    def push(self, folder, remote: str, timeout: float = 1800) -> str:
+        """Copy the contents of a folder on this computer into a folder on the console."""
+        windows = self.path.lower().endswith(".exe") and is_wsl()
+        local = (windows_path(folder) + "\\.") if windows else f"{folder}/."
+        done = self._call(["push", local, remote], timeout)
+        if done.returncode:
+            raise HandheldError(f"Copying to the console failed: {done.stderr.decode(errors='replace').strip()}")
+        return done.stdout.decode(errors="replace")

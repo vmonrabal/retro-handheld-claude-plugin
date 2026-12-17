@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import re
 import urllib.parse
 import urllib.request
@@ -358,3 +359,42 @@ def fetch_images(plan: dict, cache: Path, fetch=None) -> List[str]:
         else:
             problems.append(f"{item['system']} ({item['media']}): {item['name']}: " + "; ".join(errors or ["no address"]))
     return problems
+
+
+ES_DE = "org.es_de.frontend"
+
+
+def push_images(adb, plan: dict, esde: str, staging: Path) -> Tuple[int, List[str]]:
+    """Copy the plan's images to ES-DE. Never replaces an image that is already there."""
+    adb.shell("am", "force-stop", ES_DE)
+    root = f"{esde.rstrip('/')}/downloaded_media"
+    groups: Dict[Tuple[str, str], List[dict]] = {}
+    for item in plan["items"]:
+        if item["state"] == "local":
+            groups.setdefault((item["system"], item["media"]), []).append(item)
+    problems, sent = [], {}
+    for (system, media), items in sorted(groups.items()):
+        there = console_media(adb, esde, system, media)
+        for item in items:
+            source = Path(item["source"])
+            if item["name"] in there:
+                continue
+            if not source.is_file():
+                problems.append(f"{system} ({media}): {item['name']}: {source} is gone")
+                continue
+            folder = staging / system / media
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, folder / (item["name"] + source.suffix.lower()))
+            sent.setdefault((system, media), []).append(item["name"])
+    if not sent:
+        return 0, problems
+    adb.push(staging, root)
+    count = 0
+    for (system, media), names in sorted(sent.items()):
+        there = console_media(adb, esde, system, media)
+        for name in names:
+            if name in there:
+                count += 1
+            else:
+                problems.append(f"{system} ({media}): {name}: not on the console after copying")
+    return count, problems
