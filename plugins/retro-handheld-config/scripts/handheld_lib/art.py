@@ -5,8 +5,10 @@ Only adds files to the console. Never replaces or deletes media.
 from __future__ import annotations
 
 import json
+import os
+import re
 from pathlib import Path, PurePosixPath
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 DATA = Path(__file__).resolve().parent.parent.parent / "data"
 SYSTEMS: Dict[str, dict] = json.loads((DATA / "art-systems.json").read_text(encoding="utf-8"))
@@ -80,3 +82,92 @@ def console_media(adb, esde: str, system: str, media: str) -> Set[str]:
         if line.startswith(folder + "/") and path.suffix.lower() in IMAGES:
             names.add(path.name[: -len(path.suffix)])
     return names
+
+
+Index = Dict[str, Dict[str, Path]]
+_TAGS = re.compile(r"\([^)]*\)|\[[^\]]*\]")
+_FOLDER_GAME = re.compile(r"\.(m3u|cue|gdi|chd|iso|zip|7z)$", re.I)
+
+
+def loose(name: str) -> str:
+    """A name with tags, punctuation, '&', '_' and the word 'and' removed, for 'probable' matches."""
+    text = _TAGS.sub(" ", _FOLDER_GAME.sub("", name)).lower().replace("&", " ").replace("_", " ")
+    words = re.findall(r"[a-z0-9]+", text)
+    return "".join(w for w in words if w != "and")
+
+
+def index_sources(sources: List[Path], media: str) -> Index:
+    """Images on the computer, by system folder (lowercase) and image name.
+
+    Three layouts: <sys>/images/<name>-thumb.* (EmulationStation, RetroBat, Batocera; covers
+    only), <sys>/<media>/<name>.* (ES-DE) and <Libretro System>/Named_*/<name>.png.
+    """
+    index: Index = {}
+    for source in sources:
+        for folder, _, files in os.walk(source):
+            here = Path(folder)
+            parent = here.name
+            for file in files:
+                path = here / file
+                if path.suffix.lower() not in IMAGES:
+                    continue
+                name = file[: -len(path.suffix)]
+                if parent.lower() == "images" and media == "covers":
+                    if not name.endswith("-thumb"):
+                        continue
+                    name = name[: -len("-thumb")]
+                elif parent not in (media, MEDIA[media]):
+                    continue
+                index.setdefault(here.parent.name.lower(), {}).setdefault(name, path)
+    return index
+
+
+def _folders(system: str) -> List[str]:
+    info = SYSTEMS.get(system, {})
+    keys = [system] + info.get("folders", []) + ([info["libretro"]] if "libretro" in info else [])
+    if info.get("arcade"):
+        for other, data in SYSTEMS.items():
+            if data.get("arcade"):
+                keys += [other] + data.get("folders", []) + [data["libretro"]]
+    seen, ordered = set(), []
+    for key in keys:
+        if key.lower() not in seen:
+            seen.add(key.lower())
+            ordered.append(key.lower())
+    return ordered
+
+
+def safe(name: str) -> str:
+    """The name libretro-thumbnails uses: these characters become '_'."""
+    return re.sub(r'[&*/:`<>?\\|"]', "_", name)
+
+
+def find_local(system: str, name: str, index: Index, parent: Optional[str] = None) -> Optional[Tuple[Path, str]]:
+    """An image on the computer for this game: (path, 'exact' or 'probable')."""
+    folders = [index[k] for k in _folders(system) if k in index]
+    for wanted in [name, safe(name)] + ([parent, safe(parent)] if parent else []):
+        for images in folders:
+            if wanted in images:
+                return images[wanted], "exact"
+    keys = {loose(name)} | ({loose(parent)} if parent else set())
+    keys.discard("")
+    for images in folders:
+        by_title = _by_title(images)
+        for key in sorted(keys):
+            if key in by_title:
+                return by_title[key], "probable"
+    return None
+
+
+_TITLES: Dict[int, Tuple[dict, Dict[str, Path]]] = {}
+
+
+def _by_title(images: Dict[str, Path]) -> Dict[str, Path]:
+    """loose(name) -> image, worked out once per folder."""
+    known = _TITLES.get(id(images))
+    if known is None or known[0] is not images:
+        titles: Dict[str, Path] = {}
+        for image, path in sorted(images.items()):
+            titles.setdefault(loose(image), path)
+        known = _TITLES[id(images)] = (images, titles)
+    return known[1]
