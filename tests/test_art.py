@@ -1,9 +1,13 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import support  # noqa: F401
+import handheld
 from fake_adb import FakeAdb
 from handheld_lib import art, roms
 
@@ -219,6 +223,68 @@ class ArcadeNames(unittest.TestCase):
             games = roms.load_dat(dat)
         self.assertEqual(art.arcade_names("progearu", games), ["Progear (USA 010117) _ clone_", "Progear (USA 010117)"])
         self.assertEqual(art.arcade_names("unknown", games), [])
+
+
+
+SMALL_FILES = "\n".join([
+    f"{ROMS}/snes/Super Metroid (Europe).sfc",
+    f"{ROMS}/snes/Earthbound (USA).sfc",
+    f"{ROMS}/snes/Zelda (Europe).sfc",
+    f"{ROMS}/gb/Tetris (W).gb",
+]) + "\n"
+COVERS = "/sdcard/ES-DE/downloaded_media/snes/covers"
+
+
+def small_console():
+    return FakeAdb({
+        f"find {ROMS} -mindepth 2 -maxdepth 2 -type f": SMALL_FILES,
+        f"find {ROMS} -mindepth 2 -maxdepth 2 -type d": "",
+        f"find {COVERS} -maxdepth 1 -type f": f"{COVERS}/Zelda (Europe).jpg\n",
+    })
+
+
+class Plan(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        make(self.root, "pc/snes/images/Super Metroid (Europe)-thumb.png")
+        self.get = Getter({"Nintendo_-_Game_Boy/git/trees": tree("Tetris (World)"), "git/trees": tree()})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def plan(self):
+        return art.make_plan(small_console(), ROMS, "/sdcard/ES-DE", [self.root / "pc"], ["covers"],
+                             self.root / "cache", fetch=self.get)
+
+    def test_sorts_every_game(self):
+        plan = self.plan()
+        self.assertEqual(plan["already"], {"snes": {"covers": 1}})
+        by_name = {i["name"]: i for i in plan["items"]}
+        self.assertEqual(set(by_name), {"Super Metroid (Europe)", "Earthbound (USA)", "Tetris (W)"})
+        self.assertEqual(by_name["Super Metroid (Europe)"]["state"], "local")
+        self.assertTrue(by_name["Super Metroid (Europe)"]["source"].endswith("-thumb.png"))
+        self.assertEqual(by_name["Tetris (W)"]["state"], "libretro")
+        self.assertEqual(by_name["Tetris (W)"]["how"], "probable")
+        self.assertIn("Named_Boxarts/Tetris%20%28World%29.png", by_name["Tetris (W)"]["urls"][0])
+        self.assertEqual(by_name["Earthbound (USA)"]["state"], "missing")
+
+    def test_command_line_summary_and_file(self):
+        out_file = self.root / "plan.json"
+        adb = small_console()
+        adb.select = lambda: None
+        text = io.StringIO()
+        with mock.patch("handheld.make_adb", return_value=adb), mock.patch("handheld_lib.art.get", self.get), \
+                redirect_stdout(text), redirect_stderr(text):
+            code = handheld.main(["art", "plan", "--roms", ROMS, "--source", str(self.root / "pc"),
+                                  "--cache", str(self.root / "cache"), "--out", str(out_file)])
+        output = text.getvalue()
+        self.assertEqual(code, 0, output)
+        self.assertIn("snes: 1 already there, 1 from this computer, 0 from libretro, 1 not found", output)
+        self.assertIn("gb: 0 already there, 0 from this computer, 1 from libretro, 0 not found", output)
+        self.assertIn("Tetris (W) <- Tetris (World)", output)
+        self.assertIn("Earthbound (USA)", output)
+        self.assertEqual(len(json.loads(out_file.read_text())["items"]), 3)
 
 
 if __name__ == "__main__":

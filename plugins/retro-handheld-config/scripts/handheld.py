@@ -15,7 +15,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from handheld_lib import launch, progress, roms, screen
+from handheld_lib import art, launch, progress, roms, screen
 from handheld_lib.adb import Adb, HandheldError, NO_DEVICE, advice, find_adb
 from handheld_lib.device import load_profiles, match_profile, read_info
 
@@ -216,6 +216,31 @@ def check_dat(args):
     print(f"{target} ({sets} sets)")
 
 
+def art_cache(args) -> Path:
+    return Path(args.cache) if args.cache else Path("retro-handheld") / "art-cache"
+
+
+def art_plan(args):
+    media = [m.strip() for m in args.media.split(",") if m.strip()]
+    unknown = [m for m in media if m not in art.MEDIA]
+    if unknown:
+        raise HandheldError(f"Unknown media {', '.join(unknown)}. Use {', '.join(art.MEDIA)}.")
+    sources = [Path(s) for s in args.source]
+    for source in sources:
+        if not source.is_dir():
+            raise HandheldError(f"{source} is not a folder on this computer.")
+    plan = art.make_plan(connect(args), args.roms, args.esde, sources, media, art_cache(args),
+                         roms.load_dat(args.dat) if args.dat else None, args.system or None)
+    if args.out:
+        Path(args.out).write_text(json.dumps(plan, indent=1, ensure_ascii=False), encoding="utf-8")
+    if args.json:
+        print(json.dumps(plan, indent=1, ensure_ascii=False))
+        return
+    print("\n".join(art.summary(plan)))
+    if args.out:
+        print(f"\nPlan saved to {args.out}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handheld.py", description=__doc__)
     groups = parser.add_subparsers(dest="group", required=True)
@@ -290,6 +315,18 @@ def build_parser() -> argparse.ArgumentParser:
     dat = files("dat", check_dat, "download an official DAT")
     dat.add_argument("name", choices=sorted(roms.DATS))
     dat.add_argument("--to", help="folder for the DAT")
+
+    images = groups.add_parser("art", help="artwork for ES-DE").add_subparsers(dest="command", required=True)
+    plan = command(images, "plan", art_plan, "what each game needs and where it will come from (read only)")
+    plan.add_argument("--roms", required=True, type=console_path, help="folder that contains the system folders")
+    plan.add_argument("--source", action="append", required=True, help="folder on this computer with images; repeat it")
+    plan.add_argument("--media", default="covers", help="covers, screenshots, titlescreens, separated by commas")
+    plan.add_argument("--esde", default="/sdcard/ES-DE", type=console_path, help="ES-DE folder on the console")
+    plan.add_argument("--system", action="append", help="only this system; repeat it")
+    plan.add_argument("--dat", help="arcade DAT, for parent sets and libretro arcade names")
+    plan.add_argument("--cache", help="folder for libretro lists and images")
+    plan.add_argument("--out", help="save the plan to this file")
+    plan.add_argument("--json", action="store_true")
     return parser
 
 

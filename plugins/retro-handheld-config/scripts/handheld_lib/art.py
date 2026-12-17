@@ -243,3 +243,70 @@ def arcade_names(game: str, dat_games) -> List[str]:
             names.append(safe(info.description))
         game = info.parent
     return names
+
+
+def make_plan(adb, roms: str, esde: str, sources: List[Path], media: List[str], cache: Path,
+              dat_games=None, systems: Optional[List[str]] = None, fetch=None) -> dict:
+    """What each game still needs, and where each image will come from.
+
+    Items have system, name, media, state ('local', 'libretro' or 'missing'), how
+    ('exact' or 'probable'), and source (a file) or urls (to try in order).
+    """
+    fetch = fetch or get
+    indexes = {m: index_sources(sources, m) for m in media}
+    already: Dict[str, Dict[str, int]] = {}
+    items = []
+    for system, names in console_games(adb, roms, systems).items():
+        info = SYSTEMS.get(system, {})
+        for kind in media:
+            there = console_media(adb, esde, system, kind)
+            candidates = None
+            for name in names:
+                if name in there:
+                    already.setdefault(system, {})[kind] = already.get(system, {}).get(kind, 0) + 1
+                    continue
+                item = {"system": system, "name": name, "media": kind, "state": "missing", "how": ""}
+                parent = dat_games[name].parent if dat_games and name in dat_games else None
+                local = find_local(system, name, indexes[kind], parent)
+                if local:
+                    item.update(state="local", how=local[1], source=str(local[0]))
+                elif info.get("arcade"):
+                    found = arcade_names(name, dat_games or {})
+                    if found:
+                        item.update(state="libretro", how="probable", libretro=found[0],
+                                    urls=[image_url(system, kind, n) for n in found])
+                elif info:
+                    if candidates is None:
+                        candidates = libretro_names(system, kind, cache, fetch)
+                    pick = pick_libretro(name, candidates)
+                    if pick:
+                        item.update(state="libretro", how=pick[1], libretro=pick[0],
+                                    urls=[image_url(system, kind, pick[0])])
+                items.append(item)
+    return {"esde": esde, "already": already, "items": items}
+
+
+def summary(plan: dict) -> List[str]:
+    """Lines for people: counts by system, then what to look at."""
+    counts: Dict[str, Dict[str, int]] = {}
+    for system, kinds in plan["already"].items():
+        counts.setdefault(system, {})["already"] = sum(kinds.values())
+    for item in plan["items"]:
+        row = counts.setdefault(item["system"], {})
+        row[item["state"]] = row.get(item["state"], 0) + 1
+    lines = [
+        f"{s}: {c.get('already', 0)} already there, {c.get('local', 0)} from this computer, "
+        f"{c.get('libretro', 0)} from libretro, {c.get('missing', 0)} not found"
+        for s, c in sorted(counts.items())
+    ]
+    probable = [i for i in plan["items"] if i["how"] == "probable"]
+    if probable:
+        lines += ["", "Matched by title only, check these:"]
+        for i in probable:
+            source = i.get("libretro") or Path(i.get("source", "")).name
+            lines.append(f"  {i['system']} ({i['media']}): {i['name']} <- {source}")
+    missing = [i for i in plan["items"] if i["state"] == "missing"]
+    if missing:
+        lines += ["", "Not found:"]
+        lines += [f"  {i['system']} ({i['media']}): {i['name']}" for i in missing]
+    return lines
